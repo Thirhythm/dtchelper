@@ -1,0 +1,78 @@
+schema: 1
+id: go
+order: 40
+name: Go
+description: Go 语言工具链，包含 go 命令与标准库
+category: languageSdk
+icon: https://svgl.app/library/golang.svg
+homepage: https://go.dev/
+
+detect:
+  executable: go.exe
+  versionArgs: ["version"]
+  versionRegex: 'go(\d+\.\d+\.\d+)'
+  knownPaths:
+    - '%ProgramFiles%\Go\bin\go.exe'
+    - '%LOCALAPPDATA%\Programs\Go\bin\go.exe'
+  managedBin: bin
+
+version:
+  fallback: '1.24.5'
+  list:
+    - type: json
+      urls:
+        - 'https://golang.google.cn/dl/?mode=json&include=all'
+        - 'https://go.dev/dl/?mode=json&include=all'
+      root: list
+      filters:
+        - path: stable
+          equals: true
+      output: version
+      stripPrefix: go
+  sources:
+    - type: json
+      urls:
+        - 'https://golang.google.cn/dl/?mode=json'
+        - 'https://go.dev/dl/?mode=json'
+      root: list
+      filters:
+        - path: stable
+          equals: true
+      output: version
+      stripPrefix: go
+      order: max
+
+artifacts:
+  user:
+    fileName: 'go{{version}}.windows-amd64.zip'
+    url: '{{mirror}}/{{fileName}}'
+  system:
+    fileName: 'go{{version}}.windows-amd64.msi'
+    url: '{{mirror}}/{{fileName}}'
+
+install:
+  user:
+    mode: portable
+  system:
+    mode: installer
+    executable: msiexec
+    args: ['/i', '{{installer}}', '/qn', '/norestart']
+
+uninstall:
+  displayName: 'Go Programming Language'
+
+mirrorEnv:
+  GOPROXY: 'https://goproxy.cn,direct'
+
+mirrors:
+  - id: aliyun
+    name: '阿里云'
+    baseUrl: 'https://mirrors.aliyun.com/golang'
+  - id: tuna
+    name: '清华 TUNA'
+    baseUrl: 'https://mirrors.tuna.tsinghua.edu.cn/golang'
+  - id: official
+    name: '官方源'
+    baseUrl: 'https://go.dev/dl'
+
+defaultMirror: aliyun

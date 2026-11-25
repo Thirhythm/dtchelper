@@ -1,0 +1,90 @@
+schema: 1
+id: python
+order: 20
+name: Python
+description: Python 3.13 解释器，附带 pip 包管理器
+category: languageSdk
+icon: https://svgl.app/library/python.svg
+homepage: https://www.python.org/
+
+detect:
+  executable: python.exe
+  versionArgs: ["--version"]
+  versionRegex: 'Python\s+(\d+\.\d+\.\d+)'
+  knownPaths:
+    - '%LOCALAPPDATA%\Programs\Python\Python313\python.exe'
+    - '%ProgramFiles%\Python313\python.exe'
+    - '%LOCALAPPDATA%\Programs\Python\Python3*\python.exe'
+    - '%ProgramFiles%\Python3*\python.exe'
+  managedBin: ''
+
+version:
+  fallback: '3.13.7'
+  list:
+    - type: listing
+      urls:
+        - '{{mirror}}/'
+      pattern: '(\d+\.\d+\.\d+)/?$'
+  sources:
+    - type: listing
+      urls:
+        - '{{mirror}}/'
+      pattern: '(3\.13\.\d+)/?$'
+      probe:
+        url: '{{mirror}}/{{version}}/python-{{version}}-amd64.exe'
+        limit: 6
+
+artifacts:
+  user:
+    fileName: 'python-{{version}}-amd64.exe'
+    url: '{{mirror}}/{{version}}/{{fileName}}'
+  system:
+    fileName: 'python-{{version}}-amd64.exe'
+    url: '{{mirror}}/{{version}}/{{fileName}}'
+
+install:
+  user:
+    mode: installer
+    executable: installer
+    args:
+      - /quiet
+      - InstallAllUsers=0
+      - PrependPath=1
+      - Include_pip=1
+      - Include_test=0
+      - Include_launcher=1
+      - InstallLauncherAllUsers=0
+      - Shortcuts=0
+  system:
+    mode: installer
+    executable: installer
+    args:
+      - /quiet
+      - InstallAllUsers=1
+      - PrependPath=1
+      - Include_pip=1
+      - Include_test=0
+      - Include_launcher=1
+      - InstallLauncherAllUsers=1
+      - Shortcuts=1
+
+uninstall:
+  displayName: 'Python 3'
+  args: ['/uninstall', '/quiet']
+
+mirrorEnv:
+  PIP_INDEX_URL: 'https://pypi.tuna.tsinghua.edu.cn/simple'
+  PIP_TRUSTED_HOST: 'pypi.tuna.tsinghua.edu.cn'
+
+mirrors:
+  - id: npmmirror
+    name: 'npmmirror 淘宝源'
+    baseUrl: 'https://registry.npmmirror.com/-/binary/python'
+  - id: huawei
+    name: '华为云'
+    baseUrl: 'https://mirrors.huaweicloud.com/python'
+  - id: official
+    name: '官方源'
+    baseUrl: 'https://www.python.org/ftp/python'
+
+defaultMirror: npmmirror

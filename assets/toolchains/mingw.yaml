@@ -1,0 +1,52 @@
+schema: 1
+id: mingw
+order: 60
+name: MinGW-w64
+description: Windows 平台 GCC / G++ / GDB 与 make 工具链
+category: languageSdk
+icon: https://www.mingw-w64.org/logo.svg
+homepage: https://winlibs.com/
+
+detect:
+  executable: gcc.exe
+  versionArgs: ["--version"]
+  versionRegex: 'gcc[^\r\n]*?(\d+\.\d+\.\d+)'
+  knownPaths:
+    - '%ProgramFiles%\dtcHelper\toolchains\mingw\current\bin\gcc.exe'
+    - 'C:\mingw64\bin\gcc.exe'
+    - 'C:\msys64\ucrt64\bin\gcc.exe'
+    - '%ProgramFiles%\mingw-w64\bin\gcc.exe'
+  managedBin: bin
+
+version:
+  list:
+    - type: githubRelease
+      api: 'https://api.github.com/repos/brechtsanders/winlibs_mingw/releases?per_page=100'
+      assetPattern: 'winlibs-x86_64-posix-seh-gcc-(\d+\.\d+\.\d+)-mingw-w64ucrt-[^"<>]*?\.zip$'
+      downloadUrl: 'https://github.com/brechtsanders/winlibs_mingw/releases/download/{{tag}}/{{asset}}'
+  sources:
+    - type: githubRelease
+      mirrorIds: [nju]
+      listing: '{{mirror}}/LatestRelease/'
+      assetPattern: 'winlibs-x86_64-posix-seh-gcc-(\d+\.\d+\.\d+)-mingw-w64ucrt-[^"<>]*?\.zip$'
+      downloadUrl: '{{mirror}}/LatestRelease/{{asset}}'
+    - type: githubRelease
+      api: 'https://api.github.com/repos/brechtsanders/winlibs_mingw/releases/latest'
+      assetPattern: 'winlibs-x86_64-posix-seh-gcc-(\d+\.\d+\.\d+)-mingw-w64ucrt-[^"<>]*?\.zip$'
+      downloadUrl: '{{mirror}}/{{tag}}/{{asset}}'
+
+install:
+  user:
+    mode: portable
+  system:
+    mode: portable-system
+
+mirrors:
+  - id: nju
+    name: '南京大学镜像'
+    baseUrl: 'https://mirror.nju.edu.cn/github-release/brechtsanders/winlibs_mingw'
+  - id: official
+    name: 'GitHub 官方'
+    baseUrl: 'https://github.com/brechtsanders/winlibs_mingw/releases/download'
+
+defaultMirror: nju

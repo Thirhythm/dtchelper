@@ -1,0 +1,62 @@
+schema: 1
+id: idea
+order: 102
+name: IntelliJ IDEA
+description: JetBrains Java / Kotlin IDE，免费版即可使用
+category: editor
+icon: https://svgl.app/library/intellijidea.svg
+homepage: https://www.jetbrains.com/idea/
+
+detect:
+  executable: idea.bat
+  versionArgs: ["--version"]
+  versionRegex: 'IntelliJ IDEA\s+(\d+\.\d+(?:\.\d+)?)'
+  knownPaths:
+    - '%LOCALAPPDATA%\Programs\IntelliJ IDEA\bin\idea.bat'
+    - '%LOCALAPPDATA%\JetBrains\IntelliJ IDEA\bin\idea.bat'
+    - '%ProgramFiles%\JetBrains\IntelliJ IDEA*\bin\idea.bat'
+    - '%LOCALAPPDATA%\JetBrains\Toolbox\apps\IDEA-U\ch-*\*\bin\idea.bat'
+    - '%LOCALAPPDATA%\JetBrains\Toolbox\apps\IDEA-C\ch-*\*\bin\idea.bat'
+    - '%ProgramFiles%\dtcHelper\toolchains\idea\current\bin\idea.bat'
+  managedBin: bin
+
+version:
+  fallback: '2026.3'
+  list:
+    - type: json
+      urls:
+        - 'https://data.services.jetbrains.com/products/releases?code=IIU&type=release'
+      root: IIU
+      filters:
+        - path: type
+          equals: release
+      output: version
+  sources:
+    - type: json
+      urls:
+        - 'https://data.services.jetbrains.com/products/releases?code=IIU&latest=true&type=release'
+      root: IIU
+      output: version
+      order: first
+
+artifacts:
+  user:
+    fileName: 'idea-{{version}}.win.zip'
+    url: '{{mirror}}/idea/{{fileName}}'
+  system:
+    fileName: 'idea-{{version}}.win.zip'
+    url: '{{mirror}}/idea/{{fileName}}'
+
+install:
+  user:
+    mode: portable
+  system:
+    mode: portable-system
+
+mirrors:
+  - id: official
+    name: 'JetBrains 官方'
+    baseUrl: 'https://download.jetbrains.com'
+    note: '中国访问时自动跳转 JetBrains 中国 CDN'
+
+defaultMirror: official

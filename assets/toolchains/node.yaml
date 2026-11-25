@@ -1,0 +1,76 @@
+schema: 1
+id: node
+order: 10
+name: Node.js
+description: JavaScript 运行时，附带 npm 包管理器
+category: languageSdk
+icon: https://svgl.app/library/nodejs.svg
+homepage: https://nodejs.org/
+
+detect:
+  executable: node.exe
+  versionArgs: ["--version"]
+  versionRegex: 'v?(\d+\.\d+\.\d+)'
+  knownPaths:
+    - '%ProgramFiles%\nodejs\node.exe'
+    - '%LOCALAPPDATA%\Programs\nodejs\node.exe'
+  managedBin: ''
+
+version:
+  fallback: '22.18.0'
+  list:
+    - type: json
+      urls:
+        - '{{mirror}}/index.json'
+      root: list
+      filters:
+        - path: version
+          matches: '^v\d+\.\d+\.\d+$'
+      output: version
+      stripPrefix: v
+  sources:
+    - type: json
+      urls:
+        - '{{mirror}}/index.json'
+      root: list
+      filters:
+        - path: lts
+          notEquals: false
+      output: version
+      stripPrefix: v
+      order: max
+
+artifacts:
+  user:
+    fileName: 'node-v{{version}}-win-x64.zip'
+    url: '{{mirror}}/v{{version}}/{{fileName}}'
+  system:
+    fileName: 'node-v{{version}}-x64.msi'
+    url: '{{mirror}}/v{{version}}/{{fileName}}'
+
+install:
+  user:
+    mode: portable
+  system:
+    mode: installer
+    executable: msiexec
+    args: ['/i', '{{installer}}', '/qn', '/norestart', 'ADDLOCAL=ALL']
+
+uninstall:
+  displayName: 'Node.js'
+
+mirrorEnv:
+  NPM_CONFIG_REGISTRY: 'https://registry.npmmirror.com'
+
+mirrors:
+  - id: npmmirror
+    name: 'npmmirror 淘宝源'
+    baseUrl: 'https://npmmirror.com/mirrors/node'
+  - id: tuna
+    name: '清华 TUNA'
+    baseUrl: 'https://mirrors.tuna.tsinghua.edu.cn/nodejs-release'
+  - id: official
+    name: '官方源'
+    baseUrl: 'https://nodejs.org/dist'
+
+defaultMirror: npmmirror

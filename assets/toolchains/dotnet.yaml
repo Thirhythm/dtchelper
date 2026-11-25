@@ -1,0 +1,73 @@
+schema: 1
+id: dotnet
+order: 70
+name: .NET SDK
+description: C# / F# / VB 开发工具包，包含 dotnet 命令
+category: languageSdk
+icon: https://svgl.app/library/dotnet.svg
+homepage: https://dotnet.microsoft.com/
+
+detect:
+  executable: dotnet.exe
+  versionArgs: ["--version"]
+  versionRegex: '(\d+\.\d+\.\d+)'
+  knownPaths:
+    - '%ProgramFiles%\dotnet\dotnet.exe'
+    - '%LOCALAPPDATA%\Microsoft\dotnet\dotnet.exe'
+  managedBin: ''
+
+version:
+  fallback: '10.0.404'
+  list:
+    - type: jsonIndex
+      urls:
+        - 'https://dotnetcli.blob.core.windows.net/dotnet/release-metadata/releases-index.json'
+      root: releases-index
+      filters:
+        - path: support-phase
+          notEquals: eol
+      childUrl: releases.json
+      childRoot: releases
+      output: sdk.version
+  sources:
+    - type: json
+      urls:
+        - 'https://dotnetcli.blob.core.windows.net/dotnet/release-metadata/releases-index.json'
+      root: releases-index
+      filters:
+        - path: release-type
+          equals: lts
+        - path: support-phase
+          equals: active
+      sortBy: channel-version
+      output: latest-sdk
+      order: max
+
+artifacts:
+  user:
+    fileName: 'dotnet-sdk-{{version}}-win-x64.zip'
+    url: '{{mirror}}/Sdk/{{version}}/{{fileName}}'
+  system:
+    fileName: 'dotnet-sdk-{{version}}-win-x64.exe'
+    url: '{{mirror}}/Sdk/{{version}}/{{fileName}}'
+
+install:
+  user:
+    mode: portable
+    env:
+      DOTNET_ROOT: '{{installDir}}'
+  system:
+    mode: installer
+    executable: installer
+    args: ['/install', '/quiet', '/norestart']
+
+uninstall:
+  displayName: 'Microsoft .NET SDK'
+
+mirrors:
+  - id: official
+    name: '微软官方 CDN'
+    baseUrl: 'https://builds.dotnet.microsoft.com/dotnet'
+    note: '暂无稳定国内镜像，使用官方 CDN'
+
+defaultMirror: official

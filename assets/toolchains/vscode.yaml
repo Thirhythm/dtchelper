@@ -1,0 +1,57 @@
+schema: 1
+id: vscode
+order: 100
+name: Visual Studio Code
+description: 轻量级代码编辑器，支持扩展与命令行
+category: editor
+icon: https://svgl.app/library/vscode.svg
+homepage: https://code.visualstudio.com/
+
+detect:
+  executable: Code.exe
+  versionArgs: ["--version"]
+  versionRegex: '^(\d+\.\d+\.\d+)'
+  knownPaths:
+    - '%LOCALAPPDATA%\Programs\Microsoft VS Code\Code.exe'
+    - '%ProgramFiles%\Microsoft VS Code\Code.exe'
+  managedBin: ''
+
+version:
+  list:
+    - type: listing
+      urls:
+        - 'https://update.code.visualstudio.com/api/releases/stable'
+      pattern: '^(\d+\.\d+\.\d+)$'
+  sources:
+    - type: constant
+      value: latest
+
+artifacts:
+  user:
+    fileName: 'VSCodeUserSetup-x64-{{version}}.exe'
+    url: '{{mirror}}/{{version}}/win32-x64-user/stable'
+  system:
+    fileName: 'VSCodeSetup-x64-{{version}}.exe'
+    url: '{{mirror}}/{{version}}/win32-x64/stable'
+
+install:
+  user:
+    mode: installer
+    executable: installer
+    args: ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/MERGETASKS=!runcode,addtopath']
+  system:
+    mode: installer
+    executable: installer
+    args: ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/MERGETASKS=!runcode,addtopath']
+
+uninstall:
+  displayName: 'Microsoft Visual Studio Code'
+  args: ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART']
+
+mirrors:
+  - id: official
+    name: '微软官方 CDN'
+    baseUrl: 'https://update.code.visualstudio.com'
+    note: 'VS Code 暂无稳定国内镜像，使用官方 CDN'
+
+defaultMirror: official

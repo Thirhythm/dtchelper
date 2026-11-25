@@ -1,0 +1,76 @@
+schema: 1
+id: php
+order: 80
+name: PHP
+description: PHP 解释器，附带 Composer 生态配置
+category: languageSdk
+icon: https://svgl.app/library/php.svg
+homepage: https://www.php.net/
+
+detect:
+  executable: php.exe
+  versionArgs: ["-v"]
+  versionRegex: 'PHP\s+(\d+\.\d+\.\d+)'
+  knownPaths:
+    - '%ProgramFiles%\PHP\php.exe'
+    - 'C:\php\php.exe'
+    - '%ProgramFiles%\dtcHelper\toolchains\php\current\php.exe'
+  managedBin: ''
+
+version:
+  fallback: '8.4.28'
+  list:
+    - type: json
+      urls:
+        - '{{mirror}}/releases.json'
+      root: values
+      filters:
+        - path: ts-vs17-x64.zip.path
+          matches: '.+'
+      output: version
+    - type: listing
+      urls:
+        - 'https://windows.php.net/downloads/releases/archives/'
+      pattern: 'php-(\d+\.\d+\.\d+)-Win32-vs17-x64\.zip$'
+      downloadUrl: 'https://windows.php.net/downloads/releases/archives/php-{{version}}-Win32-vs17-x64.zip'
+  sources:
+    - type: json
+      urls:
+        - '{{mirror}}/releases.json'
+      root: values
+      filters:
+        - path: ts-vs17-x64.zip.path
+          matches: '.+'
+      output: version
+      order: max
+
+artifacts:
+  user:
+    fileName: 'php-{{version}}-Win32-vs17-x64.zip'
+    url: '{{mirror}}/{{fileName}}'
+  system:
+    fileName: 'php-{{version}}-Win32-vs17-x64.zip'
+    url: '{{mirror}}/{{fileName}}'
+
+install:
+  user:
+    mode: portable
+    configFile:
+      from: php.ini-development
+      to: php.ini
+  system:
+    mode: portable-system
+    configFile:
+      from: php.ini-development
+      to: php.ini
+
+mirrorEnv:
+  COMPOSER_REPO_PACKAGIST: 'https://mirrors.aliyun.com/composer/'
+
+mirrors:
+  - id: official
+    name: 'PHP 官方'
+    baseUrl: 'https://windows.php.net/downloads/releases'
+    note: '暂无稳定国内镜像，使用官方源'
+
+defaultMirror: official

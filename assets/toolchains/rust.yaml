@@ -1,0 +1,83 @@
+schema: 1
+id: rust
+order: 50
+name: Rust
+description: Rust 编译器 rustc 与 Cargo 包管理器
+category: languageSdk
+icon: https://svgl.app/library/rust.svg
+homepage: https://www.rust-lang.org/
+
+detect:
+  executable: rustc.exe
+  versionArgs: ["--version"]
+  versionRegex: 'rustc\s+(\d+\.\d+\.\d+)'
+  knownPaths:
+    - '%USERPROFILE%\.cargo\bin\rustc.exe'
+    - '%ProgramData%\dtcHelper\rust\cargo\bin\rustc.exe'
+    - '%USERPROFILE%\.rustup\toolchains\*\bin\rustc.exe'
+    - '%ProgramData%\dtcHelper\rust\rustup\toolchains\*\bin\rustc.exe'
+  managedBin: ''
+
+version:
+  fallback: '1.100.0'
+  list:
+    - type: json
+      urls:
+        - 'https://api.github.com/repos/rust-lang/rust/releases?per_page=100'
+      root: list
+      filters:
+        - path: prerelease
+          equals: false
+        - path: draft
+          equals: false
+        - path: tag_name
+          matches: '^\d+\.\d+\.\d+$'
+      output: tag_name
+  sources:
+    - type: textRegex
+      urls:
+        - '{{mirror}}/dist/channel-rust-stable.toml'
+      pattern: '^\[pkg\.rust\]\s*\nversion\s*=\s*"([^"]+)"'
+      firstToken: true
+
+artifacts:
+  user:
+    fileName: 'rustup-init.exe'
+    url: '{{mirror}}/rustup/dist/x86_64-pc-windows-msvc/rustup-init.exe'
+  system:
+    fileName: 'rustup-init.exe'
+    url: '{{mirror}}/rustup/dist/x86_64-pc-windows-msvc/rustup-init.exe'
+
+install:
+  user:
+    mode: manager
+    manager: rustup
+    args: ['-y', '--no-modify-path', '--profile', 'default', '--default-toolchain', '{{toolchain}}']
+    env:
+      RUSTUP_DIST_SERVER: '{{mirror}}'
+      RUSTUP_UPDATE_ROOT: '{{mirror}}/rustup'
+    path: '%USERPROFILE%\.cargo\bin'
+  system:
+    mode: manager
+    manager: rustup
+    args: ['-y', '--no-modify-path', '--profile', 'default', '--default-toolchain', '{{toolchain}}']
+    env:
+      RUSTUP_DIST_SERVER: '{{mirror}}'
+      RUSTUP_UPDATE_ROOT: '{{mirror}}/rustup'
+    baseDir: '%ProgramData%\dtcHelper\rust'
+
+warnings:
+  - Rust 编译需要 MSVC 链接器，请另行安装 Visual Studio Build Tools
+
+mirrors:
+  - id: rsproxy
+    name: '字节 rsproxy'
+    baseUrl: 'https://rsproxy.cn'
+  - id: tuna
+    name: '清华 TUNA'
+    baseUrl: 'https://mirrors.tuna.tsinghua.edu.cn/rustup'
+  - id: official
+    name: '官方源'
+    baseUrl: 'https://static.rust-lang.org'
+
+defaultMirror: rsproxy

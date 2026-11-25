@@ -1,0 +1,65 @@
+schema: 1
+id: neovim
+order: 104
+name: Neovim
+description: 现代化 Vim 编辑器，在终端中运行
+category: editor
+icon: https://svgl.app/library/neovim.svg
+homepage: https://neovim.io/
+
+detect:
+  executable: nvim.exe
+  versionArgs: ["--version"]
+  versionRegex: 'NVIM v(\d+\.\d+\.\d+)'
+  knownPaths:
+    - '%ProgramFiles%\Neovim\bin\nvim.exe'
+    - '%LOCALAPPDATA%\Programs\Neovim\bin\nvim.exe'
+    - '%USERPROFILE%\scoop\apps\neovim\current\bin\nvim.exe'
+    - '%ProgramFiles%\dtcHelper\toolchains\neovim\current\bin\nvim.exe'
+  managedBin: bin
+
+version:
+  fallback: '0.12.6'
+  list:
+    - type: json
+      urls:
+        - 'https://api.github.com/repos/neovim/neovim/releases?per_page=100'
+      root: list
+      filters:
+        - path: prerelease
+          equals: false
+        - path: draft
+          equals: false
+        - path: tag_name
+          matches: '^v\d+\.\d+\.\d+$'
+      output: tag_name
+      stripPrefix: v
+  sources:
+    - type: json
+      urls:
+        - 'https://api.github.com/repos/neovim/neovim/releases/latest'
+      output: tag_name
+      stripPrefix: 'v'
+      order: first
+
+artifacts:
+  user:
+    fileName: 'nvim-win64.zip'
+    url: '{{mirror}}/neovim/neovim/releases/download/v{{version}}/{{fileName}}'
+  system:
+    fileName: 'nvim-win64.zip'
+    url: '{{mirror}}/neovim/neovim/releases/download/v{{version}}/{{fileName}}'
+
+install:
+  user:
+    mode: portable
+  system:
+    mode: portable-system
+
+mirrors:
+  - id: official
+    name: 'GitHub 官方源'
+    baseUrl: 'https://github.com'
+    note: '暂无国内镜像，网络受限时可能下载缓慢'
+
+defaultMirror: official

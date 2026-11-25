@@ -1,0 +1,52 @@
+schema: 1
+id: sublime
+order: 103
+name: Sublime Text
+description: 轻量快速的文本与代码编辑器
+category: editor
+icon: https://svgl.app/library/sublimetext.svg
+homepage: https://www.sublimetext.com/
+
+detect:
+  executable: subl.exe
+  versionArgs: ["--version"]
+  versionRegex: 'Build\s+(\d+)'
+  knownPaths:
+    - '%ProgramFiles%\Sublime Text\subl.exe'
+    - '%ProgramFiles%\Sublime Text 3\subl.exe'
+    - '%LOCALAPPDATA%\Programs\Sublime Text\subl.exe'
+    - '%ProgramFiles%\dtcHelper\toolchains\sublime\current\subl.exe'
+  managedBin: ''
+
+version:
+  fallback: '4215'
+  sources:
+    - type: textRegex
+      urls:
+        - 'https://www.sublimetext.com/download'
+      pattern: 'Build (\d+)'
+      order: first
+
+artifacts:
+  user:
+    fileName: 'sublime_text_build_{{version}}_x64.zip'
+    url: '{{mirror}}/{{fileName}}'
+  system:
+    fileName: 'sublime_text_build_{{version}}_x64.zip'
+    url: '{{mirror}}/{{fileName}}'
+
+install:
+  user:
+    mode: portable
+  system:
+    mode: portable-system
+
+allowVersionInput: false
+
+mirrors:
+  - id: official
+    name: 'Sublime 官方'
+    baseUrl: 'https://download.sublimetext.com'
+    note: '暂无稳定国内镜像，使用官方源'
+
+defaultMirror: official

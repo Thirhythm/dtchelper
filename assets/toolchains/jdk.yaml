@@ -1,0 +1,80 @@
+schema: 1
+id: jdk
+order: 30
+name: JDK
+description: Eclipse Temurin JDK 21（Java 开发工具包）
+category: languageSdk
+icon: https://svgl.app/library/java.svg
+homepage: https://adoptium.net/
+
+detect:
+  executable: java.exe
+  versionArgs: ["-version"]
+  versionRegex: 'version\s+"([^"]+)"'
+  knownPaths:
+    - '%JAVA_HOME%\bin\java.exe'
+    - '%ProgramFiles%\Eclipse Adoptium\jdk-21*\bin\java.exe'
+    - '%ProgramFiles%\Java\jdk-21*\bin\java.exe'
+  managedBin: bin
+
+version:
+  fallback: '21.0.8+9'
+  list:
+    - type: json
+      urls:
+        - 'https://api.adoptium.net/v3/assets/feature_releases/21/ga?architecture=x64&image_type=jdk&os=windows&vendor=eclipse&page=0&page_size=10'
+        - 'https://api.adoptium.net/v3/assets/feature_releases/21/ga?architecture=x64&image_type=jdk&os=windows&vendor=eclipse&page=1&page_size=10'
+      root: list
+      output: release_name
+      stripPrefix: jdk-
+  parts:
+    baseVersion:
+      pattern: '^([^+]+)'
+    build:
+      pattern: '\+(.+)$'
+      default: '0'
+  sources:
+    - type: json
+      urls:
+        - 'https://api.adoptium.net/v3/assets/latest/21/hotspot?architecture=x64&image_type=jdk&os=windows&vendor=eclipse'
+      root: list
+      output: release_name
+      stripPrefix: 'jdk-'
+      order: first
+
+artifacts:
+  user:
+    fileName: 'OpenJDK21U-jdk_x64_windows_hotspot_{{baseVersion}}_{{build}}.zip'
+    url: '{{mirror}}/21/jdk/x64/windows/{{fileName}}'
+  system:
+    fileName: 'OpenJDK21U-jdk_x64_windows_hotspot_{{baseVersion}}_{{build}}.msi'
+    url: '{{mirror}}/21/jdk/x64/windows/{{fileName}}'
+
+install:
+  user:
+    mode: portable
+    env:
+      JAVA_HOME: '{{installDir}}'
+  system:
+    mode: installer
+    executable: msiexec
+    args: ['/i', '{{installer}}', '/qn', '/norestart', 'ADDLOCAL=ALL']
+
+uninstall:
+  displayName: 'Eclipse Temurin JDK'
+
+mirrors:
+  - id: tuna
+    name: '清华 TUNA（Adoptium）'
+    baseUrl: 'https://mirrors.tuna.tsinghua.edu.cn/Adoptium'
+  - id: official
+    name: 'Adoptium 官方'
+    baseUrl: 'https://api.adoptium.net'
+    note: '通过 Adoptium API 解析并下载 GitHub Release'
+    artifacts:
+      user:
+        url: 'https://github.com/adoptium/temurin21-binaries/releases/download/jdk-{{baseVersion}}%2B{{build}}/{{fileName}}'
+      system:
+        url: 'https://github.com/adoptium/temurin21-binaries/releases/download/jdk-{{baseVersion}}%2B{{build}}/{{fileName}}'
+
+defaultMirror: tuna
