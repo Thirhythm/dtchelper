@@ -9,8 +9,10 @@ import '../system/data_paths.dart';
 import '../system/elevation.dart';
 import '../system/environment_service.dart';
 import '../system/path_link.dart';
+import '../system/path_utils.dart';
 import '../system/process_runner.dart';
 import '../tasks/task.dart';
+import 'shortcut_manager.dart';
 
 class UninstallRequest {
   const UninstallRequest({
@@ -373,33 +375,7 @@ if (Test-Path -LiteralPath \$base) { Remove-Item -LiteralPath \$base -Recurse -F
     if (shortcut == null) return;
     final name = (shortcut.name ?? tool.name).trim();
     if (name.isEmpty) return;
-
-    final fileName = ProcessRunner.psQuote('$name.lnk');
-    final script =
-        '''
-\$ErrorActionPreference = 'SilentlyContinue'
-\$targets = @(
-  (Join-Path (Join-Path ([Environment]::GetFolderPath('StartMenu')) 'Programs') $fileName),
-  (Join-Path ([Environment]::GetFolderPath('Desktop')) $fileName)
-)
-foreach (\$target in \$targets) {
-  if (Test-Path -LiteralPath \$target) {
-    Remove-Item -LiteralPath \$target -Force
-    Write-Output ('REMOVED=' + \$target)
-  }
-}
-''';
-    final result = await ProcessRunner.powershell(
-      script,
-      timeout: const Duration(seconds: 30),
-    );
-    if (!result.ok) {
-      context.warning('清理快捷方式失败：${result.combined}');
-      return;
-    }
-    if (result.stdout.contains('REMOVED=')) {
-      context.log('已删除 $name 快捷方式');
-    }
+    await ShortcutManager.remove(name: name, context: context);
   }
 
   /// 清理用户 PATH 与安装时写入的环境变量。
@@ -428,10 +404,11 @@ foreach (\$target in \$targets) {
     }
 
     if (prefixes.isNotEmpty) {
-      final normalized = prefixes.map((value) => _normalize(value)).toList();
       final current = await environment.getPath(InstallScope.user);
-      final remaining = _splitPath(current)
-          .where((entry) => !normalized.any((prefix) => _isInside(entry, prefix)))
+      final remaining = PathUtils.splitPath(current)
+          .where(
+            (entry) => !prefixes.any((prefix) => PathUtils.isInside(entry, prefix)),
+          )
           .toList();
       final value = remaining.join(';');
       if (value != current) {
@@ -441,11 +418,10 @@ foreach (\$target in \$targets) {
     }
 
     if (action.mode == InstallMode.portable) {
-      final managed = _normalize(DataPaths.toolchainsDir);
       for (final key in action.env.keys) {
         final value = await environment.getVariable(key, InstallScope.user);
         if (value == null) continue;
-        if (!_isInside(value, managed)) continue;
+        if (!PathUtils.isInside(value, DataPaths.toolchainsDir)) continue;
         await environment.removeVariable(key, InstallScope.user);
         context.log('已删除用户环境变量 $key');
       }
@@ -520,28 +496,6 @@ foreach (\$target in \$targets) {
     }
     if (buffer.isNotEmpty) args.add(buffer.toString());
     return args;
-  }
-
-  static List<String> _splitPath(String value) {
-    if (value.trim().isEmpty) return const [];
-    return value
-        .split(';')
-        .map((entry) => entry.trim())
-        .where((entry) => entry.isNotEmpty)
-        .toList();
-  }
-
-  static String _normalize(String value) {
-    var result = p.normalize(value.trim().replaceAll('/', '\\'));
-    while (result.length > 3 && result.endsWith('\\')) {
-      result = result.substring(0, result.length - 1);
-    }
-    return result.toLowerCase();
-  }
-
-  static bool _isInside(String value, String prefix) {
-    final normalized = _normalize(value);
-    return normalized == prefix || normalized.startsWith('$prefix\\');
   }
 
   String get _programFiles =>

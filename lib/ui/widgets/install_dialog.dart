@@ -47,7 +47,7 @@ class _InstallToolDialogState extends ConsumerState<InstallToolDialog> {
     final settings = ref.read(settingsProvider);
     final scopes = _tool.installScopes;
     // 默认安装方式不可用时回退到该工具支持的第一个范围。
-    _scope = scopes.contains(settings.defaultScope)
+    _scope = scopes.contains(settings.defaultScope) || scopes.isEmpty
         ? settings.defaultScope
         : scopes.first;
     _mirrorId = _tool.defaultMirror.id;

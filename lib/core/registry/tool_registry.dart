@@ -34,6 +34,7 @@ class ToolRegistry {
   static const String builtinDir = 'assets/toolchains';
 
   static List<ToolDefinition> _tools = const [];
+  static Map<String, ToolDefinition> _byId = const {};
   static List<ToolConfigIssue> _issues = const [];
   static bool _loaded = false;
 
@@ -112,15 +113,11 @@ class ToolRegistry {
     }
 
     _tools = List.unmodifiable([for (final id in order) byId[id]!]);
+    _byId = Map.unmodifiable(byId);
     _issues = List.unmodifiable(issues);
     _loaded = true;
     return ToolConfigLoadResult(toolCount: _tools.length, issues: _issues);
   }
 
-  static ToolDefinition? byId(String id) {
-    for (final tool in _tools) {
-      if (tool.id == id) return tool;
-    }
-    return null;
-  }
+  static ToolDefinition? byId(String id) => _byId[id];
 }

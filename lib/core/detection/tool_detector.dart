@@ -14,27 +14,67 @@ import '../system/process_runner.dart';
 class ToolDetector {
   const ToolDetector();
 
+  /// 并行检测全部工具，限制并发数避免同时启动过多子进程。
   Future<List<ToolchainInfo>> detectAll() async {
-    final results = await Future.wait(ToolRegistry.tools.map(detect));
-    return results;
+    final tools = ToolRegistry.tools;
+    if (tools.isEmpty) return const [];
+
+    final results = List<ToolchainInfo?>.filled(tools.length, null);
+    var next = 0;
+    Future<void> worker() async {
+      while (true) {
+        final index = next++;
+        if (index >= tools.length) return;
+        results[index] = await detect(tools[index]);
+      }
+    }
+
+    const concurrency = 4;
+    await Future.wait([
+      for (var i = 0; i < concurrency && i < tools.length; i++) worker(),
+    ]);
+    return [for (final info in results) info!];
   }
 
   Future<ToolchainInfo> detect(ToolDefinition tool) async {
-    final candidates = <String>[];
-    final managed = _managedExecutable(tool);
-    if (managed != null) candidates.add(managed);
-    for (final known in tool.knownPaths) {
-      candidates.addAll(expandFilePattern(_expandEnv(known)));
-    }
-    candidates.addAll(await _whereCandidates(tool));
-
     final seen = <String>{};
-    String? firstError;
+    final errors = <String>[];
+
+    // 优先检查受管目录与常见安装位置，未命中时才查询 PATH。
+    final localCandidates = <String>[];
+    final managed = _managedExecutable(tool);
+    if (managed != null) localCandidates.add(managed);
+    for (final known in tool.knownPaths) {
+      localCandidates.addAll(expandFilePattern(_expandEnv(known)));
+    }
+    final local = await _probe(tool, localCandidates, seen, errors);
+    if (local != null) return local;
+
+    final fromPath = await _probe(
+      tool,
+      await _whereCandidates(tool),
+      seen,
+      errors,
+    );
+    if (fromPath != null) return fromPath;
+
+    return ToolchainInfo(
+      definition: tool,
+      state: ToolchainState.missing,
+      message: errors.isEmpty ? '未检测到安装' : errors.first,
+    );
+  }
+
+  Future<ToolchainInfo?> _probe(
+    ToolDefinition tool,
+    Iterable<String> candidates,
+    Set<String> seen,
+    List<String> errors,
+  ) async {
     for (final candidate in candidates) {
       final normalized = p.normalize(candidate);
       if (!seen.add(normalized.toLowerCase())) continue;
-      final file = File(normalized);
-      if (!file.existsSync()) continue;
+      if (!File(normalized).existsSync()) continue;
 
       // 无法通过命令行输出版本的编辑器（如 Electron 应用）仅按文件存在判断。
       if (!tool.detectVersion) {
@@ -51,11 +91,13 @@ class ToolDetector {
         normalized,
         tool.versionArgs,
         timeout: const Duration(seconds: 8),
-        runInShell: normalized.toLowerCase().endsWith('.cmd') || normalized.toLowerCase().endsWith('.bat'),
+        runInShell:
+            normalized.toLowerCase().endsWith('.cmd') ||
+            normalized.toLowerCase().endsWith('.bat'),
       );
       final version = _parseVersion(tool, output.combined);
       if (version == null || version.isEmpty) {
-        firstError ??= '无法读取版本输出';
+        if (errors.isEmpty) errors.add('无法读取版本输出');
         continue;
       }
 
@@ -69,12 +111,7 @@ class ToolDetector {
         message: outdated ? '可升级到 ${tool.fallbackVersion}' : null,
       );
     }
-
-    return ToolchainInfo(
-      definition: tool,
-      state: ToolchainState.missing,
-      message: firstError ?? '未检测到安装',
-    );
+    return null;
   }
 
   String? _managedExecutable(ToolDefinition tool) {

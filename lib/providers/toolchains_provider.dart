@@ -57,9 +57,14 @@ class ToolchainsNotifier extends Notifier<ToolchainsState> {
     List<ToolchainInfo>? results;
     try {
       results = await ref.read(toolDetectorProvider).detectAll();
+    } catch (_) {
+      // 检测失败时保留上一次结果，避免未处理异常中断界面。
     } finally {
       if (ref.mounted) {
-        state = ToolchainsState(toolchains: results ?? state.toolchains, detecting: false);
+        state = ToolchainsState(
+          toolchains: results ?? state.toolchains,
+          detecting: false,
+        );
       }
     }
   }

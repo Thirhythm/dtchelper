@@ -11,9 +11,14 @@ import '../system/download_client.dart';
 import '../system/elevation.dart';
 import '../system/environment_service.dart';
 import '../system/file_pattern.dart';
+import '../system/format.dart';
 import '../system/path_link.dart';
+import '../system/path_utils.dart';
 import '../system/process_runner.dart';
 import '../tasks/task.dart';
+import 'addon_installer.dart';
+import 'extension_installer.dart';
+import 'shortcut_manager.dart';
 import 'version_resolver.dart';
 
 class _Artifact {
@@ -70,12 +75,15 @@ class InstallService {
     required this.extractor,
     required this.environment,
     required this.resolver,
-  });
+  })  : extensions = ExtensionInstaller(environment: environment),
+        addons = AddonInstaller(downloads: downloads, extractor: extractor);
 
   final DownloadClient downloads;
   final ArchiveExtractor extractor;
   final EnvironmentService environment;
   final VersionResolver resolver;
+  final ExtensionInstaller extensions;
+  final AddonInstaller addons;
 
   Future<String> install(InstallRequest request, TaskContext context) async {
     final tool = request.tool;
@@ -127,10 +135,10 @@ class InstallService {
         if (total != null && total > 0) {
           context.progress(
             0.05 + 0.7 * (received / total),
-            '下载中 ${_formatBytes(received)} / ${_formatBytes(total)}',
+            '下载中 ${formatBytes(received)} / ${formatBytes(total)}',
           );
         } else {
-          context.progress(null, '下载中 ${_formatBytes(received)}');
+          context.progress(null, '下载中 ${formatBytes(received)}');
         }
       },
     );
@@ -170,16 +178,25 @@ class InstallService {
     }
 
     if (request.addons.isNotEmpty) {
-      await _installAddons(request, version, context);
+      await addons.install(
+        tool: tool,
+        mirror: request.mirror,
+        version: version,
+        installDir: scope == InstallScope.user
+            ? DataPaths.toolCurrentDir(tool.id)
+            : _systemToolCurrentDir(tool.id),
+        selectedIds: request.addons,
+        context: context,
+      );
     }
 
     if (request.extensions.isNotEmpty) {
-      await _installExtensions(tool, request.extensions, context);
+      await extensions.install(tool, request.extensions, context);
     }
 
     final editor = request.editor;
     if (editor != null && request.editorExtensions.isNotEmpty) {
-      await _installExtensions(editor, request.editorExtensions, context);
+      await extensions.install(editor, request.editorExtensions, context);
     }
 
     if (request.configureEnv && tool.mirrorEnv.isNotEmpty) {
@@ -213,201 +230,6 @@ class InstallService {
     return installedVersion;
   }
 
-  /// 通过工具自身的命令行安装编辑器扩展，单个扩展失败只提示不中断。
-  Future<void> _installExtensions(
-    ToolDefinition tool,
-    List<String> extensionIds,
-    TaskContext context,
-  ) async {
-    final info = await ToolDetector().detect(tool);
-    final executable = info.executablePath;
-    if (executable == null || !File(executable).existsSync()) {
-      context.warning('未找到 ${tool.name} 可执行文件，跳过扩展安装');
-      return;
-    }
-
-    final env = await environment.buildEnvironment();
-    final options = {for (final extension in tool.extensions) extension.id: extension};
-    final template = tool.extensionArgs.isEmpty
-        ? const ['--install-extension', '{{id}}', '--force']
-        : tool.extensionArgs;
-    final runInShell = executable.toLowerCase().endsWith('.bat') ||
-        executable.toLowerCase().endsWith('.cmd');
-    for (final id in extensionIds) {
-      context.checkCanceled();
-      context.progress(0.96, '安装扩展 $id');
-      final result = await ProcessRunner.run(
-        executable,
-        [for (final arg in template) renderTemplate(arg, {'id': id})],
-        environment: env,
-        timeout: const Duration(minutes: 10),
-        runInShell: runInShell,
-      );
-      if (result.ok) {
-        context.success('已安装扩展 $id');
-        final locale = options[id]?.locale;
-        if (locale != null && locale.isNotEmpty) {
-          await _applyLocale(tool, locale, context);
-        }
-      } else {
-        context.warning('扩展 $id 安装失败，退出码 ${result.exitCode}');
-      }
-    }
-  }
-
-  /// 下载并安装用户勾选的附加组件（如 Godot 导出模板）。
-  Future<void> _installAddons(
-    InstallRequest request,
-    String version,
-    TaskContext context,
-  ) async {
-    final tool = request.tool;
-    final installDir = request.scope == InstallScope.user
-        ? DataPaths.toolCurrentDir(tool.id)
-        : _systemToolCurrentDir(tool.id);
-    final variables = <String, String>{
-      'mirror': _baseUrl(request.mirror),
-      'installDir': installDir,
-      ...tool.versionVariables(version),
-    };
-    final selected = [
-      for (final addon in tool.addons)
-        if (request.addons.contains(addon.id)) addon,
-    ];
-
-    for (var index = 0; index < selected.length; index++) {
-      final addon = selected[index];
-      context.checkCanceled();
-      final base = 0.9 + 0.04 * index / selected.length;
-      final end = 0.9 + 0.04 * (index + 1) / selected.length;
-      final addonVariables = {...variables};
-      final fileName = addon.fileName != null && addon.fileName!.isNotEmpty
-          ? renderTemplate(addon.fileName!, addonVariables)
-          : null;
-      if (fileName != null) addonVariables['fileName'] = fileName;
-      final url = renderTemplate(addon.url, addonVariables);
-      final archive = File(
-        p.join(
-          DataPaths.downloadsDir,
-          fileName ?? p.basename(Uri.parse(url).path),
-        ),
-      );
-
-      try {
-        context.progress(base, '下载 ${addon.name}');
-        context.log('${addon.name} 下载地址：$url');
-        await downloads.download(
-          url,
-          archive,
-          isCanceled: () => context.isCanceled,
-          onProgress: (received, total) {
-            if (total != null && total > 0) {
-              context.progress(
-                base + (end - base) * (received / total),
-                '${addon.name} ${_formatBytes(received)} / ${_formatBytes(total)}',
-              );
-            } else {
-              context.progress(base, '${addon.name} ${_formatBytes(received)}');
-            }
-          },
-        );
-        context.success('下载完成：${archive.path}');
-        context.checkCanceled();
-
-        final staging = Directory(
-          p.join(
-            DataPaths.tempDir,
-            '${tool.id}_${addon.id}_${DateTime.now().millisecondsSinceEpoch}',
-          ),
-        );
-        try {
-          final root = await extractor.extract(archive, staging);
-          final stripRoot = addon.stripRoot;
-          final source = stripRoot == null || stripRoot.trim().isEmpty
-              ? root
-              : p.join(root, stripRoot.trim());
-          final sourceDir = Directory(source);
-          if (!await sourceDir.exists()) {
-            throw Exception('${addon.name} 解压目录不存在：$source');
-          }
-          final target = Directory(
-            expandEnvironment(renderTemplate(addon.target, variables)),
-          );
-          context.log('安装 ${addon.name} 到 ${target.path}');
-          await _copyDirectory(sourceDir, target);
-          context.success('已安装 ${addon.name}：${target.path}');
-        } finally {
-          try {
-            if (await staging.exists()) await staging.delete(recursive: true);
-          } catch (_) {}
-        }
-      } catch (error) {
-        if (context.isCanceled) rethrow;
-        context.warning('${addon.name} 安装失败：$error');
-      }
-    }
-  }
-
-  Future<void> _copyDirectory(Directory source, Directory target) async {
-    await target.create(recursive: true);
-    await for (final entity in source.list()) {
-      final path = p.join(target.path, p.basename(entity.path));
-      if (entity is Directory) {
-        await _copyDirectory(entity, Directory(path));
-      } else if (entity is File) {
-        await entity.copy(path);
-      }
-    }
-  }
-
-  /// 将显示语言写入工具的配置文件（如 VS Code 的 argv.json）。
-  Future<void> _applyLocale(
-    ToolDefinition tool,
-    String locale,
-    TaskContext context,
-  ) async {
-    final spec = tool.localeFile;
-    if (spec == null || spec.trim().isEmpty) return;
-
-    final file = File(expandEnvironment(spec.trim()));
-    final localePattern = RegExp(r'"locale"\s*:\s*"[^"]*"');
-    try {
-      await file.parent.create(recursive: true);
-      var content = await file.exists() ? await file.readAsString() : '';
-      if (content.trim().isEmpty) content = '{}\n';
-
-      final lines = content.split('\n');
-      var replaced = false;
-      for (var index = 0; index < lines.length; index++) {
-        final line = lines[index];
-        if (line.trimLeft().startsWith('//')) continue;
-        if (localePattern.hasMatch(line)) {
-          lines[index] = line.replaceFirst(localePattern, '"locale": "$locale"');
-          replaced = true;
-        }
-      }
-
-      if (replaced) {
-        content = lines.join('\n');
-      } else {
-        final close = content.lastIndexOf('}');
-        final entry = '"locale": "$locale"';
-        if (close < 0) {
-          content = '{\n  $entry\n}\n';
-        } else {
-          final head = content.substring(0, close).trimRight();
-          final separator = head.isEmpty || head.endsWith('{') ? '' : ',';
-          content = '$head$separator\n  $entry\n${content.substring(close)}';
-        }
-      }
-
-      await file.writeAsString(content);
-      context.success('已设置显示语言：$locale');
-    } catch (error) {
-      context.warning('设置显示语言失败：$error');
-    }
-  }
-
   /// 为桌面程序创建开始菜单快捷方式，并按需创建桌面快捷方式。
   Future<void> _createShortcuts(
     ToolDefinition tool,
@@ -427,55 +249,13 @@ class InstallService {
       return;
     }
 
-    final fileName = ProcessRunner.psQuote('$name.lnk');
-    final desktopBlock = createDesktop
-        ? '''
-\$desktop = [Environment]::GetFolderPath('Desktop')
-\$desktopState = New-Shortcut (Join-Path \$desktop $fileName)
-Write-Output ('DESKTOP=' + \$desktopState)
-'''
-        : '';
-    final script =
-        '''
-\$ErrorActionPreference = 'Stop'
-\$shell = New-Object -ComObject WScript.Shell
-function New-Shortcut([string]\$path) {
-  if (Test-Path -LiteralPath \$path) { return 'exists' }
-  \$lnk = \$shell.CreateShortcut(\$path)
-  \$lnk.TargetPath = ${ProcessRunner.psQuote(target)}
-  \$lnk.WorkingDirectory = ${ProcessRunner.psQuote(p.dirname(target))}
-  \$lnk.Arguments = ${ProcessRunner.psQuote(shortcut.args.join(' '))}
-  \$lnk.IconLocation = ${ProcessRunner.psQuote('$target,0')}
-  \$lnk.Save()
-  return 'created'
-}
-\$programs = Join-Path ([Environment]::GetFolderPath('StartMenu')) 'Programs'
-\$startState = New-Shortcut (Join-Path \$programs $fileName)
-Write-Output ('START=' + \$startState)
-$desktopBlock''';
-
-    final result = await ProcessRunner.powershell(
-      script,
-      timeout: const Duration(seconds: 60),
+    await ShortcutManager.create(
+      name: name,
+      target: target,
+      args: shortcut.args,
+      createDesktop: createDesktop,
+      context: context,
     );
-    if (!result.ok) {
-      context.warning('创建快捷方式失败：${result.combined}');
-      return;
-    }
-
-    final output = result.stdout.toUpperCase();
-    if (output.contains('START=CREATED')) {
-      context.success('已创建开始菜单快捷方式：$name');
-    } else if (output.contains('START=EXISTS')) {
-      context.log('开始菜单快捷方式已存在：$name');
-    }
-    if (createDesktop) {
-      if (output.contains('DESKTOP=CREATED')) {
-        context.success('已创建桌面快捷方式：$name');
-      } else if (output.contains('DESKTOP=EXISTS')) {
-        context.log('桌面快捷方式已存在：$name');
-      }
-    }
   }
 
   /// 解析快捷方式目标：绝对路径，或已安装程序目录中的文件名。
@@ -555,7 +335,8 @@ $desktopBlock''';
     }
 
     final variables = <String, String>{
-      'mirror': _baseUrl(mirror),
+      ...tool.builtinVariables,
+      'mirror': PathUtils.trimUrl(mirror.baseUrl),
       ...tool.versionVariables(version),
     };
     final fileName = fileNameTemplate != null && fileNameTemplate.isNotEmpty
@@ -621,7 +402,7 @@ $desktopBlock''';
     final binDir = p.join(currentPath, tool.managedBinRelative);
     context.log('配置用户 PATH：$binDir');
     await environment.removeFromPath(
-      (entry) => entry.toLowerCase().startsWith(toolDir.path.toLowerCase()),
+      (entry) => PathUtils.isInside(entry, toolDir.path),
     );
     await environment.addToPath([binDir], scope: InstallScope.user);
 
@@ -636,7 +417,12 @@ $desktopBlock''';
       await environment.setVariable(entry.key, value, InstallScope.user);
       context.success('已设置 ${entry.key}=$value');
     }
-    await _applyConfigFile(action.configFile, versionDir.path, context);
+    await _applyConfigFile(
+      action.configFile,
+      versionDir.path,
+      variables,
+      context,
+    );
 
     await _verify(tool, p.join(binDir, tool.executable), binDir, context);
     context.success('${tool.name} $version 已安装到 ${versionDir.path}');
@@ -678,9 +464,11 @@ $desktopBlock''';
       final extra = StringBuffer();
       final configFile = action.configFile;
       if (configFile != null) {
+        final from = renderTemplate(configFile.from, variables);
+        final to = renderTemplate(configFile.to, variables);
         extra.writeln('''
-if ((Test-Path -LiteralPath (Join-Path \$target ${ProcessRunner.psQuote(configFile.from)})) -and -not (Test-Path -LiteralPath (Join-Path \$target ${ProcessRunner.psQuote(configFile.to)}))) {
-  Copy-Item -LiteralPath (Join-Path \$target ${ProcessRunner.psQuote(configFile.from)}) -Destination (Join-Path \$target ${ProcessRunner.psQuote(configFile.to)}) -Force
+if ((Test-Path -LiteralPath (Join-Path \$target ${ProcessRunner.psQuote(from)})) -and -not (Test-Path -LiteralPath (Join-Path \$target ${ProcessRunner.psQuote(to)}))) {
+  Copy-Item -LiteralPath (Join-Path \$target ${ProcessRunner.psQuote(from)}) -Destination (Join-Path \$target ${ProcessRunner.psQuote(to)}) -Force
 }
 ''');
       }
@@ -753,12 +541,19 @@ $extra
     final args = [
       for (final arg in action.args) renderTemplate(arg, variables),
     ];
-    var executable = action.executable ?? 'installer';
+    var executable = renderTemplate(
+      action.executable ?? 'installer',
+      variables,
+    );
     if (executable == 'installer') {
       executable = installer.path;
     } else if (executable.toLowerCase() == 'msiexec') {
       executable = 'msiexec.exe';
     }
+    final env = {
+      for (final entry in action.env.entries)
+        entry.key: renderTemplate(entry.value, variables),
+    };
 
     context.progress(0.85, scope == InstallScope.system ? '等待管理员授权' : '运行安装程序');
 
@@ -766,6 +561,7 @@ $extra
       final result = await ProcessRunner.run(
         executable,
         args,
+        environment: env.isEmpty ? null : env,
         timeout: const Duration(minutes: 30),
       );
       if (result.exitCode == 3010 || result.exitCode == 1641) {
@@ -931,15 +727,18 @@ if (\$p.ExitCode -ne 0) { exit \$p.ExitCode }
   Future<void> _applyConfigFile(
     ConfigFileSpec? spec,
     String directory,
+    Map<String, String> variables,
     TaskContext context,
   ) async {
     if (spec == null) return;
-    final target = File(p.join(directory, spec.to));
+    final from = renderTemplate(spec.from, variables);
+    final to = renderTemplate(spec.to, variables);
+    final target = File(p.join(directory, to));
     if (await target.exists()) return;
-    final source = File(p.join(directory, spec.from));
+    final source = File(p.join(directory, from));
     if (await source.exists()) {
       await source.copy(target.path);
-      context.log('已根据 ${spec.from} 生成 ${spec.to}');
+      context.log('已根据 $from 生成 $to');
     }
   }
 
@@ -951,7 +750,8 @@ if (\$p.ExitCode -ne 0) { exit \$p.ExitCode }
     String? installer,
   }) {
     final variables = <String, String>{
-      'mirror': _baseUrl(mirror),
+      ...tool.builtinVariables,
+      'mirror': PathUtils.trimUrl(mirror.baseUrl),
       'installDir': installDir,
       ...tool.versionVariables(version),
     };
@@ -1035,14 +835,6 @@ if (\$p.ExitCode -ne 0) { exit \$p.ExitCode }
     }
   }
 
-  static String _baseUrl(MirrorOption mirror) {
-    var base = mirror.baseUrl.trim();
-    while (base.endsWith('/')) {
-      base = base.substring(0, base.length - 1);
-    }
-    return base;
-  }
-
   static String _joinArgs(List<String> args) {
     return args
         .map((arg) {
@@ -1054,12 +846,4 @@ if (\$p.ExitCode -ne 0) { exit \$p.ExitCode }
         .join(' ');
   }
 
-  static String _formatBytes(int bytes) {
-    if (bytes < 1024) return '$bytes B';
-    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
-    if (bytes < 1024 * 1024 * 1024) {
-      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
-    }
-    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
-  }
 }

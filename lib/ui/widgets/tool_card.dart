@@ -8,26 +8,35 @@ import '../../core/system/data_paths.dart';
 import '../../core/tasks/task.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/settings_provider.dart';
+import '../../providers/task_queue_provider.dart';
 import '../../providers/toolchains_provider.dart';
 import 'install_dialog.dart';
 
 class ToolCard extends ConsumerWidget {
-  const ToolCard({
-    super.key,
-    required this.info,
-    this.activeTask,
-    this.record,
-  });
+  const ToolCard({super.key, required this.info});
 
   final ToolchainInfo info;
-  final BackgroundTask? activeTask;
-  final InstallRecord? record;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = FluentTheme.of(context);
     final accent = theme.accentColor;
     final secondary = theme.resources.textFillColorSecondary;
+    final record = ref.watch(
+      settingsProvider.select((settings) => settings.installs[info.definition.id]),
+    );
+    final activeTask = ref.watch(
+      taskQueueProvider.select((queue) {
+        final task = queue.activeTaskFor(info.definition.id);
+        if (task == null) return null;
+        return _TaskSnapshot(
+          task: task,
+          message: task.message,
+          progress: task.progress,
+          status: task.status,
+        );
+      }),
+    );
     final installedVersion = info.version ?? record?.version;
 
     return Card(
@@ -109,15 +118,19 @@ class ToolCard extends ConsumerWidget {
                       ),
           ),
           if (activeTask != null)
-            _ActiveTaskSection(task: activeTask!)
+            _ActiveTaskSection(task: activeTask.task)
           else
-            _buildActions(context, ref),
+            _buildActions(context, ref, record),
         ],
       ),
     );
   }
 
-  Widget _buildActions(BuildContext context, WidgetRef ref) {
+  Widget _buildActions(
+    BuildContext context,
+    WidgetRef ref,
+    InstallRecord? record,
+  ) {
     final installed = info.isInstalled;
     final outdated = info.state == ToolchainState.outdated;
     return Row(
@@ -146,7 +159,7 @@ class ToolCard extends ConsumerWidget {
           Tooltip(
             message: '卸载',
             child: IconButton(
-              onPressed: () => _confirmUninstall(context, ref),
+              onPressed: () => _confirmUninstall(context, ref, record),
               icon: const Icon(FluentIcons.delete, size: 16),
             ),
           ),
@@ -155,8 +168,11 @@ class ToolCard extends ConsumerWidget {
     );
   }
 
-  Future<void> _confirmUninstall(BuildContext context, WidgetRef ref) async {
-    final record = this.record;
+  Future<void> _confirmUninstall(
+    BuildContext context,
+    WidgetRef ref,
+    InstallRecord? record,
+  ) async {
     if (record == null) return;
     final confirmed = await showDialog<bool>(
       context: context,
@@ -206,6 +222,33 @@ class ToolCard extends ConsumerWidget {
     }
     ref.read(openDirectoryProvider)(target);
   }
+}
+
+/// 任务进度快照，用于让单张卡片只在自身任务变化时重建。
+class _TaskSnapshot {
+  const _TaskSnapshot({
+    required this.task,
+    required this.message,
+    required this.progress,
+    required this.status,
+  });
+
+  final BackgroundTask task;
+  final String message;
+  final double? progress;
+  final TaskStatus status;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _TaskSnapshot &&
+      identical(other.task, task) &&
+      other.message == message &&
+      other.progress == progress &&
+      other.status == status;
+
+  @override
+  int get hashCode =>
+      Object.hash(identityHashCode(task), message, progress, status);
 }
 
 class _ActiveTaskSection extends StatelessWidget {

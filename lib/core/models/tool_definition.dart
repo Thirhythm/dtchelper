@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'mirror.dart';
 import 'tool_config.dart';
 
@@ -32,6 +34,7 @@ class ToolDefinition {
     this.installWarnings = const [],
     this.shortcut,
     this.supportsVersionInput = true,
+    this.variables = const {},
     this.order = 0,
     this.sourcePath,
   });
@@ -104,6 +107,9 @@ class ToolDefinition {
   /// 是否允许在安装对话框手动指定版本。
   final bool supportsVersionInput;
 
+  /// 配置中声明的通用模板变量，可用于下载地址、环境变量与附加组件。
+  final Map<String, String> variables;
+
   /// 展示顺序，数值越小越靠前。
   final int order;
 
@@ -116,6 +122,9 @@ class ToolDefinition {
   MirrorOption get defaultMirror {
     for (final mirror in mirrors) {
       if (mirror.id == defaultMirrorId) return mirror;
+    }
+    if (mirrors.isEmpty) {
+      return const MirrorOption(id: 'official', name: '官方源', baseUrl: '');
     }
     return mirrors.first;
   }
@@ -157,6 +166,25 @@ class ToolDefinition {
       ];
 
   InstallActionConfig? installFor(InstallScope scope) => install[scope];
+
+  /// 所有安装模板都可用的基础变量（含配置中声明的变量与系统信息）。
+  Map<String, String> get builtinVariables => {
+        ...variables,
+        'os': _osName,
+        'arch': _archName,
+      };
+
+  static final String _osName = Platform.isWindows
+      ? 'windows'
+      : (Platform.isMacOS ? 'macos' : 'linux');
+
+  static final String _archName = () {
+    final value =
+        (Platform.environment['PROCESSOR_ARCHITECTURE'] ?? '').toLowerCase();
+    if (value.contains('arm64')) return 'arm64';
+    if (value.contains('x86')) return 'x86';
+    return 'x64';
+  }();
 
   /// 版本号可直接使用的模板变量。
   Map<String, String> versionVariables(String rawVersion) {

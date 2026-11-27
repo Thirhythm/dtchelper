@@ -1,22 +1,17 @@
 import 'package:fluent_ui/fluent_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/models/tool_definition.dart';
 import '../../core/models/toolchain_info.dart';
-import '../../providers/settings_provider.dart';
-import '../../providers/task_queue_provider.dart';
 import 'tool_card.dart';
 
 /// 按类别分组展示工具链卡片。
-class ToolGroupList extends ConsumerWidget {
+class ToolGroupList extends StatelessWidget {
   const ToolGroupList({super.key, required this.infos});
 
   final List<ToolchainInfo> infos;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final records = ref.watch(settingsProvider).installs;
-    final queue = ref.watch(taskQueueProvider);
+  Widget build(BuildContext context) {
     final groups = <ToolCategory, List<ToolchainInfo>>{};
     for (final category in ToolCategory.values) {
       final items = [
@@ -43,12 +38,7 @@ class ToolGroupList extends ConsumerWidget {
             ),
             itemCount: entries[index].value.length,
             itemBuilder: (context, itemIndex) {
-              final info = entries[index].value[itemIndex];
-              return ToolCard(
-                info: info,
-                record: records[info.definition.id],
-                activeTask: queue.activeTaskFor(info.definition.id),
-              );
+              return ToolCard(info: entries[index].value[itemIndex]);
             },
           ),
           if (index < entries.length - 1) const SizedBox(height: 16),

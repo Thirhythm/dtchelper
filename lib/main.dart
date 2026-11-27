@@ -13,10 +13,19 @@ import 'providers/toolchains_provider.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final container = ProviderContainer();
-  await DataPaths.ensure();
-  await ToolRegistry.load();
-  await container.read(settingsProvider.notifier).load();
-  await container.read(flowsProvider.notifier).load();
+  // 启动阶段任一步失败都不应阻止界面显示。
+  try {
+    await DataPaths.ensure();
+  } catch (_) {}
+  try {
+    await ToolRegistry.load();
+  } catch (_) {}
+  try {
+    await container.read(settingsProvider.notifier).load();
+  } catch (_) {}
+  try {
+    await container.read(flowsProvider.notifier).load();
+  } catch (_) {}
   unawaited(container.read(toolchainsProvider.notifier).refresh());
   runApp(
     UncontrolledProviderScope(

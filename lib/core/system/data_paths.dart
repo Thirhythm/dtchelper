@@ -37,6 +37,35 @@ class DataPaths {
     }
   }
 
+  /// 下载缓存目录当前占用的字节数。
+  static Future<int> downloadsCacheSize() async {
+    final dir = Directory(downloadsDir);
+    if (!await dir.exists()) return 0;
+    var total = 0;
+    try {
+      await for (final entity in dir.list(recursive: true, followLinks: false)) {
+        if (entity is! File) continue;
+        try {
+          total += await entity.length();
+        } catch (_) {}
+      }
+    } catch (_) {}
+    return total;
+  }
+
+  /// 清空下载缓存目录（保留目录本身，跳过被占用的文件）。
+  static Future<void> clearDownloadsCache() async {
+    final dir = Directory(downloadsDir);
+    if (!await dir.exists()) return;
+    try {
+      await for (final entity in dir.list(followLinks: false)) {
+        try {
+          await entity.delete(recursive: true);
+        } catch (_) {}
+      }
+    } catch (_) {}
+  }
+
   /// 受管安装的版本目录。
   static String toolVersionDir(String toolId, String version) =>
       p.join(toolchainsDir, toolId, version);

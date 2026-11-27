@@ -8,6 +8,7 @@ import '../system/archive_extractor.dart';
 import '../system/data_paths.dart';
 import '../system/download_client.dart';
 import '../system/environment_service.dart';
+import '../system/format.dart';
 import '../system/process_runner.dart';
 import '../tasks/task.dart';
 import 'flow_config.dart';
@@ -84,7 +85,7 @@ class FlowEngine {
           isCanceled: () => context.isCanceled,
           onProgress: (received, total) {
             final fraction = total != null && total > 0 ? received / total : 0.0;
-            context.progress(base + span * fraction, '下载中 ${_formatBytes(received)}');
+            context.progress(base + span * fraction, '下载中 ${formatBytes(received)}');
           },
         );
         context.success('已下载 $dest');
@@ -243,9 +244,4 @@ class FlowEngine {
     throw Exception('源路径不存在：$from');
   }
 
-  static String _formatBytes(int bytes) {
-    if (bytes < 1024) return '$bytes B';
-    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
-    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
-  }
 }

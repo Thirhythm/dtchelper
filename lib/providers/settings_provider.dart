@@ -31,6 +31,16 @@ class InstallRecord {
         'version': version,
         'installedAt': installedAt.toIso8601String(),
       };
+
+  @override
+  bool operator ==(Object other) =>
+      other is InstallRecord &&
+      other.scope == scope &&
+      other.version == version &&
+      other.installedAt == installedAt;
+
+  @override
+  int get hashCode => Object.hash(scope, version, installedAt);
 }
 
 /// 应用设置（不可变）。
@@ -39,21 +49,27 @@ class AppSettings {
     this.installs = const {},
     this.defaultScope = InstallScope.user,
     this.configureMirrorEnv = true,
+    this.autoClearDownloadCache = false,
   });
 
   final Map<String, InstallRecord> installs;
   final InstallScope defaultScope;
   final bool configureMirrorEnv;
 
+  /// 任务结束后自动清空下载缓存目录。
+  final bool autoClearDownloadCache;
+
   AppSettings copyWith({
     Map<String, InstallRecord>? installs,
     InstallScope? defaultScope,
     bool? configureMirrorEnv,
+    bool? autoClearDownloadCache,
   }) {
     return AppSettings(
       installs: installs ?? this.installs,
       defaultScope: defaultScope ?? this.defaultScope,
       configureMirrorEnv: configureMirrorEnv ?? this.configureMirrorEnv,
+      autoClearDownloadCache: autoClearDownloadCache ?? this.autoClearDownloadCache,
     );
   }
 
@@ -71,6 +87,7 @@ class AppSettings {
       installs: installs,
       defaultScope: json['defaultScope'] == 'system' ? InstallScope.system : InstallScope.user,
       configureMirrorEnv: json['configureMirrorEnv'] != false,
+      autoClearDownloadCache: json['autoClearDownloadCache'] == true,
     );
   }
 
@@ -78,6 +95,7 @@ class AppSettings {
         'installs': installs.map((key, value) => MapEntry(key, value.toJson())),
         'defaultScope': defaultScope.name,
         'configureMirrorEnv': configureMirrorEnv,
+        'autoClearDownloadCache': autoClearDownloadCache,
       };
 }
 

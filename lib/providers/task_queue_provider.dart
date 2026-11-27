@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/system/data_paths.dart';
 import '../core/tasks/task.dart';
+import 'settings_provider.dart';
 
 /// 后台任务队列快照，任务状态变化时整体替换以驱动 UI 刷新。
 class TaskQueueState {
@@ -102,6 +104,9 @@ class TaskQueueNotifier extends Notifier<TaskQueueState> {
         }
         if (next == null) break;
         await next.run();
+        if (ref.read(settingsProvider).autoClearDownloadCache) {
+          await DataPaths.clearDownloadsCache();
+        }
       }
     } finally {
       _pumping = false;

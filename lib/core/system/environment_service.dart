@@ -3,6 +3,7 @@ import 'dart:io';
 
 import '../models/tool_definition.dart';
 import 'elevation.dart';
+import 'path_utils.dart';
 import 'process_runner.dart';
 
 /// 读写用户/系统环境变量与 PATH。
@@ -70,10 +71,11 @@ class EnvironmentService {
   /// 将目录加入 PATH（去重、置前），返回新的 PATH。
   Future<String> addToPath(List<String> directories, {InstallScope scope = InstallScope.user}) async {
     final current = await getPath(scope);
-    final entries = _splitPath(current);
-    final normalizedNew = directories.map(_normalize).toList();
+    final entries = PathUtils.splitPath(current);
 
-    entries.removeWhere((entry) => normalizedNew.any((dir) => _equals(entry, dir)));
+    entries.removeWhere(
+      (entry) => directories.any((dir) => PathUtils.equals(entry, dir)),
+    );
     final updated = [...directories, ...entries];
     final value = updated.join(';');
     await setPath(value, scope);
@@ -86,7 +88,9 @@ class EnvironmentService {
     InstallScope scope = InstallScope.user,
   }) async {
     final current = await getPath(scope);
-    final entries = _splitPath(current).where((entry) => !predicate(entry)).toList();
+    final entries = PathUtils.splitPath(current)
+        .where((entry) => !predicate(entry))
+        .toList();
     final value = entries.join(';');
     await setPath(value, scope);
     return value;
@@ -94,16 +98,18 @@ class EnvironmentService {
 
   /// 组装供子进程使用的环境变量，额外目录优先加入 PATH。
   Future<Map<String, String>> buildEnvironment({List<String> extraPathDirs = const []}) async {
-    final userPath = await getPath(InstallScope.user);
-    final systemPath = await getPath(InstallScope.system);
-    final processPath = Platform.environment['Path'] ?? Platform.environment['PATH'] ?? '';
+    final snapshot = await _readEnvironment();
+    final processPath =
+        Platform.environment['Path'] ?? Platform.environment['PATH'] ?? '';
 
     final merged = <String>[];
     void push(String value) {
-      for (final entry in _splitPath(value)) {
-        final normalized = _normalize(entry);
+      for (final entry in PathUtils.splitPath(value)) {
+        final normalized = PathUtils.normalize(entry);
         if (normalized.isEmpty) continue;
-        if (merged.any((existing) => _equals(existing, normalized))) continue;
+        if (merged.any((existing) => PathUtils.equals(existing, normalized))) {
+          continue;
+        }
         merged.add(normalized);
       }
     }
@@ -111,16 +117,62 @@ class EnvironmentService {
     for (final dir in extraPathDirs) {
       push(dir);
     }
-    push(userPath);
-    push(systemPath);
+    push(snapshot.userPath);
+    push(snapshot.systemPath);
     push(processPath);
 
+    final pathValue = merged.join(';');
     return {
       ...Platform.environment,
-      ...await _readUserVariables(),
-      'Path': merged.join(';'),
-      'PATH': merged.join(';'),
+      ...snapshot.userVariables,
+      'Path': pathValue,
+      'PATH': pathValue,
     };
+  }
+
+  /// 一次读取用户 PATH、系统 PATH 与用户环境变量，减少 PowerShell 调用。
+  Future<_EnvironmentSnapshot> _readEnvironment() async {
+    const script = r'''
+$userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+$systemPath = [Environment]::GetEnvironmentVariable('Path', 'Machine')
+$variables = [Environment]::GetEnvironmentVariables('User')
+[pscustomobject]@{
+  userPath = $userPath
+  systemPath = $systemPath
+  variables = $variables
+} | ConvertTo-Json -Compress -Depth 4
+''';
+    final result = await ProcessRunner.powershell(
+      script,
+      timeout: const Duration(seconds: 30),
+    );
+    final output = result.stdout.trim();
+    if (result.ok && output.isNotEmpty) {
+      try {
+        final data = jsonDecode(output);
+        if (data is Map) {
+          final variables = <String, String>{};
+          final raw = data['variables'];
+          if (raw is Map) {
+            raw.forEach((key, value) {
+              variables['$key'] = '$value';
+            });
+          }
+          return _EnvironmentSnapshot(
+            '${data['userPath'] ?? ''}'.trim(),
+            '${data['systemPath'] ?? ''}'.trim(),
+            variables,
+          );
+        }
+      } catch (_) {
+        // 回退到分次读取
+      }
+    }
+    return _EnvironmentSnapshot(
+      await getPath(InstallScope.user),
+      await getPath(InstallScope.system),
+      await _readUserVariables(),
+    );
   }
 
   /// 读取当前用户注册表中的环境变量，确保新设置的镜像变量能传递给子进程。
@@ -132,26 +184,21 @@ class EnvironmentService {
     try {
       final data = jsonDecode(result.stdout.trim());
       if (data is Map) {
-        return {for (final entry in data.entries) '${entry.key}': '${entry.value}'};
+        return {
+          for (final entry in data.entries) '${entry.key}': '${entry.value}',
+        };
       }
     } catch (_) {
       // 忽略解析失败，使用进程环境变量
     }
     return {};
   }
+}
 
-  static List<String> _splitPath(String value) {
-    if (value.trim().isEmpty) return const [];
-    return value.split(';').map((entry) => entry.trim()).where((entry) => entry.isNotEmpty).toList();
-  }
+class _EnvironmentSnapshot {
+  const _EnvironmentSnapshot(this.userPath, this.systemPath, this.userVariables);
 
-  static String _normalize(String value) {
-    var result = value.trim().replaceAll('/', '\\');
-    while (result.length > 3 && result.endsWith('\\')) {
-      result = result.substring(0, result.length - 1);
-    }
-    return result;
-  }
-
-  static bool _equals(String a, String b) => _normalize(a).toLowerCase() == _normalize(b).toLowerCase();
+  final String userPath;
+  final String systemPath;
+  final Map<String, String> userVariables;
 }

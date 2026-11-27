@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/models/tool_definition.dart';
 import '../../core/system/data_paths.dart';
+import '../../core/system/format.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/settings_provider.dart';
+import '../../providers/task_queue_provider.dart';
 import '../../providers/toolchains_provider.dart';
 
 class SettingsPage extends ConsumerStatefulWidget {
@@ -17,6 +19,8 @@ class SettingsPage extends ConsumerStatefulWidget {
 class _SettingsPageState extends ConsumerState<SettingsPage> {
   late InstallScope _scope;
   late bool _configureEnv;
+  late bool _autoClearCache;
+  int? _cacheSize;
 
   @override
   void initState() {
@@ -24,6 +28,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final settings = ref.read(settingsProvider);
     _scope = settings.defaultScope;
     _configureEnv = settings.configureMirrorEnv;
+    _autoClearCache = settings.autoClearDownloadCache;
+    _loadCacheSize();
   }
 
   @override
@@ -33,10 +39,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       setState(() {
         _scope = next.defaultScope;
         _configureEnv = next.configureMirrorEnv;
+        _autoClearCache = next.autoClearDownloadCache;
       });
     });
 
     final openDirectory = ref.read(openDirectoryProvider);
+    final busy = ref.watch(taskQueueProvider.select((state) => state.isBusy));
+    ref.listen<TaskQueueState>(taskQueueProvider, (previous, next) {
+      if (previous?.isBusy == true && !next.isBusy) _loadCacheSize();
+    });
     return ScaffoldPage(
       padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
       header: PageHeader(
@@ -103,6 +114,36 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ),
             const SizedBox(height: 12),
             _Section(
+              title: '下载缓存',
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _cacheSize == null
+                            ? '统计中…'
+                            : _cacheSize == 0
+                                ? '缓存为空'
+                                : '已占用 ${formatBytes(_cacheSize!)}',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ),
+                    Button(
+                      onPressed: busy ? null : _clearCache,
+                      child: const Text('清除缓存'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                ToggleSwitch(
+                  checked: _autoClearCache,
+                  onChanged: (value) => setState(() => _autoClearCache = value),
+                  content: const Text('任务结束后自动清除缓存'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            _Section(
               title: '本地目录',
               children: [
                 _PathRow(
@@ -143,8 +184,21 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           (settings) => settings.copyWith(
             defaultScope: _scope,
             configureMirrorEnv: _configureEnv,
+            autoClearDownloadCache: _autoClearCache,
           ),
         );
+  }
+
+  Future<void> _loadCacheSize() async {
+    final size = await DataPaths.downloadsCacheSize();
+    if (!mounted) return;
+    setState(() => _cacheSize = size);
+  }
+
+  Future<void> _clearCache() async {
+    await DataPaths.clearDownloadsCache();
+    if (!mounted) return;
+    setState(() => _cacheSize = 0);
   }
 
   Future<void> _reloadTools() async {

@@ -2,6 +2,7 @@ import 'package:yaml/yaml.dart';
 
 import '../models/mirror.dart';
 import '../models/tool_definition.dart';
+import 'yaml_utils.dart';
 
 /// 工具链配置校验失败。
 class ToolConfigException implements Exception {
@@ -35,7 +36,7 @@ class ToolConfigParser {
       throw ToolConfigException(source, ['YAML 解析失败：$error']);
     }
 
-    final map = _asMap(raw);
+    final map = YamlValue.asMap(raw);
     if (map == null) {
       throw ToolConfigException(source, ['顶层必须是键值映射']);
     }
@@ -46,18 +47,18 @@ class ToolConfigParser {
       errors.add('缺少或不受支持的 schema，应为 schema: 1');
     }
 
-    final id = _text(map['id']) ?? '';
+    final id = YamlValue.text(map['id']) ?? '';
     if (id.isEmpty) {
       errors.add('缺少 id');
     } else if (!RegExp(r'^[a-z0-9][a-z0-9_-]*$').hasMatch(id)) {
       errors.add('id 只能包含小写字母、数字、- 和 _');
     }
 
-    final name = _text(map['name']) ?? '';
+    final name = YamlValue.text(map['name']) ?? '';
     if (name.isEmpty) errors.add('缺少 name');
 
-    final description = _text(map['description']) ?? '';
-    final categoryText = _text(map['category']) ?? 'languageSdk';
+    final description = YamlValue.text(map['description']) ?? '';
+    final categoryText = YamlValue.text(map['category']) ?? 'languageSdk';
     final category = _category(categoryText);
     if (category == null) {
       errors.add(
@@ -65,7 +66,7 @@ class ToolConfigParser {
       );
     }
 
-    final iconText = _text(map['icon']);
+    final iconText = YamlValue.text(map['icon']);
     final iconAsset = iconText == null || iconText.isEmpty
         ? ''
         : (iconText.startsWith('assets/') ||
@@ -73,43 +74,63 @@ class ToolConfigParser {
                   iconText.startsWith('https://')
               ? iconText
               : 'assets/icons/$iconText');
-    final homepage = _text(map['homepage']) ?? '';
+    final homepage = YamlValue.text(map['homepage']) ?? '';
 
-    final detectMap = _asMap(map['detect']) ?? const {};
-    final executable = _text(detectMap['executable']) ?? '';
+    final detectMap = YamlValue.asMap(map['detect']) ?? const {};
+    final executable = YamlValue.text(detectMap['executable']) ?? '';
     if (executable.isEmpty) errors.add('缺少 detect.executable');
-    final versionArgs = _stringList(detectMap['versionArgs']);
-    final versionRegex = _text(detectMap['versionRegex']);
-    final detectVersion = !(_bool(detectMap['skipVersion']) ?? false);
-    final knownPaths = _stringList(detectMap['knownPaths']);
-    final managedBin = _text(detectMap['managedBin']) ?? '';
+    final versionArgs = YamlValue.stringList(detectMap['versionArgs']);
+    final versionRegex = YamlValue.text(detectMap['versionRegex']);
+    final detectVersion = !(YamlValue.boolValue(detectMap['skipVersion']) ?? false);
+    final knownPaths = YamlValue.stringList(detectMap['knownPaths']);
+    final managedBin = YamlValue.text(detectMap['managedBin']) ?? '';
 
     final version = _parseVersion(map['version'], errors);
 
     final artifacts = _parseArtifacts(map['artifacts'], errors, 'artifacts');
     final install = _parseInstall(map['install'], errors);
-    final uninstall = _parseUninstall(map['uninstall'], errors);
+    final uninstall = _parseUninstall(map['uninstall']);
     final shortcut = _parseShortcut(map['shortcut'], errors);
     final mirrorEnv = _parseStringMap(map['mirrorEnv'], errors, 'mirrorEnv');
     final extensions = _parseExtensions(map['extensions'], errors);
     final addons = _parseAddons(map['addons'], errors);
-    final extensionArgs = _stringList(map['extensionArgs']);
-    final localeFile = _text(map['localeFile']);
-    final warnings = _stringList(map['warnings']);
-    final supportsVersionInput = _bool(map['allowVersionInput']) ?? true;
+    final extensionArgs = YamlValue.stringList(map['extensionArgs']);
+    final localeFile = YamlValue.text(map['localeFile']);
+    final warnings = YamlValue.stringList(map['warnings']);
+    final supportsVersionInput = YamlValue.boolValue(map['allowVersionInput']) ?? true;
+    final variables = YamlValue.stringMap(
+      map['variables'],
+      onInvalid: (key) => errors.add('variables.$key 必须是字符串'),
+    );
 
     final mirrors = <MirrorOption>[];
+    final mirrorEntries = <Object?>[];
     final mirrorsRaw = map['mirrors'];
-    if (mirrorsRaw is! List || mirrorsRaw.isEmpty) {
+    if (mirrorsRaw is Map) {
+      for (final entry in mirrorsRaw.entries) {
+        final item = YamlValue.asMap(entry.value);
+        if (item == null) {
+          errors.add('mirrors.${entry.key} 必须是键值映射');
+          continue;
+        }
+        mirrorEntries.add({
+          if (!item.containsKey('id')) 'id': '${entry.key}',
+          ...item,
+        });
+      }
+    } else {
+      mirrorEntries.addAll(YamlValue.asList(mirrorsRaw));
+    }
+    if (mirrorEntries.isEmpty) {
       errors.add('mirrors 不能为空');
     } else {
-      for (var index = 0; index < mirrorsRaw.length; index++) {
-        final mirror = _parseMirror(mirrorsRaw[index], errors, index);
+      for (var index = 0; index < mirrorEntries.length; index++) {
+        final mirror = _parseMirror(mirrorEntries[index], errors, index);
         if (mirror != null) mirrors.add(mirror);
       }
     }
 
-    final defaultMirrorId = _text(map['defaultMirror']);
+    final defaultMirrorId = YamlValue.text(map['defaultMirror']);
     if (defaultMirrorId != null &&
         !mirrors.any((mirror) => mirror.id == defaultMirrorId)) {
       errors.add('defaultMirror 未在 mirrors 中定义：$defaultMirrorId');
@@ -146,7 +167,8 @@ class ToolConfigParser {
       installWarnings: warnings,
       shortcut: shortcut,
       supportsVersionInput: supportsVersionInput,
-      order: _int(map['order']) ?? 0,
+      variables: variables,
+      order: YamlValue.intValue(map['order']) ?? 0,
       sourcePath: source,
     );
   }
@@ -159,31 +181,31 @@ class ToolConfigParser {
   }
 
   static VersionSpec _parseVersion(Object? raw, List<String> errors) {
-    final map = _asMap(raw);
+    final map = YamlValue.asMap(raw);
     if (map == null) {
       errors.add('缺少 version');
       return const VersionSpec();
     }
 
-    final fallback = _text(map['fallback']);
+    final fallback = YamlValue.text(map['fallback']);
     final parts = <String, VersionPart>{};
-    final partsRaw = _asMap(map['parts']);
+    final partsRaw = YamlValue.asMap(map['parts']);
     partsRaw?.forEach((name, value) {
-      final partMap = _asMap(value);
-      final pattern = _text(partMap?['pattern']);
+      final partMap = YamlValue.asMap(value);
+      final pattern = YamlValue.text(partMap?['pattern']);
       if (pattern == null || pattern.isEmpty) {
         errors.add('version.parts.$name 缺少 pattern');
         return;
       }
       parts[name] = VersionPart(
         pattern: pattern,
-        defaultValue: _text(partMap?['default']),
+        defaultValue: YamlValue.text(partMap?['default']),
       );
     });
 
     final sources = <VersionSource>[];
-    final sourcesRaw = map['sources'];
-    if (sourcesRaw is! List || sourcesRaw.isEmpty) {
+    final sourcesRaw = YamlValue.asList(map['sources']);
+    if (sourcesRaw.isEmpty) {
       errors.add('version.sources 不能为空');
     } else {
       for (var index = 0; index < sourcesRaw.length; index++) {
@@ -193,13 +215,18 @@ class ToolConfigParser {
     }
 
     final listSources = <VersionSource>[];
-    final listRaw = map['list'];
-    if (listRaw != null) {
-      if (listRaw is! List || listRaw.isEmpty) {
+    if (map['list'] != null) {
+      final listRaw = YamlValue.asList(map['list']);
+      if (listRaw.isEmpty) {
         errors.add('version.list 必须是非空列表');
       } else {
         for (var index = 0; index < listRaw.length; index++) {
-          final source = _parseSource(listRaw[index], errors, index, prefix: 'version.list');
+          final source = _parseSource(
+            listRaw[index],
+            errors,
+            index,
+            prefix: 'version.list',
+          );
           if (source != null) listSources.add(source);
         }
       }
@@ -220,30 +247,30 @@ class ToolConfigParser {
     String prefix = 'version.sources',
   }) {
     final context = '$prefix[$index]';
-    final map = _asMap(raw);
+    final map = YamlValue.asMap(raw);
     if (map == null) {
       errors.add('$context 必须是键值映射');
       return null;
     }
 
-    final type = _text(map['type']) ?? '';
+    final type = YamlValue.text(map['type']) ?? '';
     if (!_sourceTypes.contains(type)) {
       errors.add('$context.type 不受支持：$type');
       return null;
     }
 
-    final urls = _stringList(map['urls']);
+    final urls = YamlValue.stringList(map['urls']);
     if (urls.isEmpty) {
-      final single = _text(map['url']);
+      final single = YamlValue.text(map['url']);
       if (single != null && single.isNotEmpty) urls.add(single);
     }
 
     final filters = <VersionFilter>[];
-    final filtersRaw = map['filters'];
-    if (filtersRaw is List) {
+    final filtersRaw = YamlValue.asList(map['filters']);
+    if (filtersRaw.isNotEmpty) {
       for (final entry in filtersRaw) {
-        final filterMap = _asMap(entry);
-        final path = _text(filterMap?['path']);
+        final filterMap = YamlValue.asMap(entry);
+        final path = YamlValue.text(filterMap?['path']);
         if (filterMap == null || path == null || path.isEmpty) {
           errors.add('$context.filters 项缺少 path');
           continue;
@@ -265,30 +292,30 @@ class ToolConfigParser {
       }
     }
 
-    final order = _text(map['order']) ?? 'first';
+    final order = YamlValue.text(map['order']) ?? 'first';
     if (order != 'max' && order != 'min' && order != 'first') {
       errors.add('$context.order 只能是 max/min/first');
     }
 
     ProbeSpec? probe;
-    final probeMap = _asMap(map['probe']);
+    final probeMap = YamlValue.asMap(map['probe']);
     if (probeMap != null) {
-      final url = _text(probeMap['url']);
+      final url = YamlValue.text(probeMap['url']);
       if (url == null || url.isEmpty) {
         errors.add('$context.probe 缺少 url');
       } else {
-        probe = ProbeSpec(url: url, limit: _int(probeMap['limit']) ?? 6);
+        probe = ProbeSpec(url: url, limit: YamlValue.intValue(probeMap['limit']) ?? 6);
       }
     }
 
-    final pattern = _text(map['pattern']);
-    final listing = _text(map['listing']);
-    final api = _text(map['api']);
-    final assetPattern = _text(map['assetPattern']);
-    final downloadUrl = _text(map['downloadUrl']);
-    final constant = _text(map['value']);
-    final childUrl = _text(map['childUrl']);
-    final childRoot = _text(map['childRoot']);
+    final pattern = YamlValue.text(map['pattern']);
+    final listing = YamlValue.text(map['listing']);
+    final api = YamlValue.text(map['api']);
+    final assetPattern = YamlValue.text(map['assetPattern']);
+    final downloadUrl = YamlValue.text(map['downloadUrl']);
+    final constant = YamlValue.text(map['value']);
+    final childUrl = YamlValue.text(map['childUrl']);
+    final childRoot = YamlValue.text(map['childRoot']);
 
     switch (type) {
       case 'json':
@@ -322,7 +349,7 @@ class ToolConfigParser {
         if (childRoot == null || childRoot.isEmpty) {
           errors.add('$context 缺少 childRoot');
         }
-        if (_text(map['output']) == null || _text(map['output'])!.isEmpty) {
+        if (YamlValue.text(map['output']) == null || YamlValue.text(map['output'])!.isEmpty) {
           errors.add('$context 缺少 output');
         }
         break;
@@ -335,23 +362,23 @@ class ToolConfigParser {
 
     return VersionSource(
       type: type,
-      mirrorIds: _stringList(map['mirrorIds']),
+      mirrorIds: YamlValue.stringList(map['mirrorIds']),
       urls: urls,
-      root: _text(map['root']),
+      root: YamlValue.text(map['root']),
       filters: filters,
-      sortBy: _text(map['sortBy']),
-      output: _text(map['output']),
-      stripPrefix: _text(map['stripPrefix']),
-      stripSuffix: _text(map['stripSuffix']),
+      sortBy: YamlValue.text(map['sortBy']),
+      output: YamlValue.text(map['output']),
+      stripPrefix: YamlValue.text(map['stripPrefix']),
+      stripSuffix: YamlValue.text(map['stripSuffix']),
       order: order,
       pattern: pattern,
-      firstToken: _bool(map['firstToken']) ?? false,
+      firstToken: YamlValue.boolValue(map['firstToken']) ?? false,
       probe: probe,
       listing: listing,
       api: api,
       assetPattern: assetPattern,
       downloadUrl: downloadUrl,
-      downloadField: _text(map['download']),
+      downloadField: YamlValue.text(map['download']),
       value: constant,
       childUrl: childUrl,
       childRoot: childRoot,
@@ -364,14 +391,14 @@ class ToolConfigParser {
     String context,
   ) {
     final result = <InstallScope, ArtifactConfig>{};
-    final map = _asMap(raw);
+    final map = YamlValue.asMap(raw);
     if (map == null) return result;
 
     for (final scope in InstallScope.values) {
-      final scopeMap = _asMap(map[scope.name]);
+      final scopeMap = YamlValue.asMap(map[scope.name]);
       if (scopeMap == null) continue;
-      final fileName = _text(scopeMap['fileName']);
-      final url = _text(scopeMap['url']);
+      final fileName = YamlValue.text(scopeMap['fileName']);
+      final url = YamlValue.text(scopeMap['url']);
       if ((fileName == null || fileName.isEmpty) &&
           (url == null || url.isEmpty)) {
         errors.add('$context.${scope.name} 至少需要 fileName 或 url');
@@ -387,7 +414,7 @@ class ToolConfigParser {
     List<String> errors,
   ) {
     final result = <InstallScope, InstallActionConfig>{};
-    final map = _asMap(raw);
+    final map = YamlValue.asMap(raw);
     if (map == null) {
       errors.add('缺少 install');
       return result;
@@ -395,11 +422,11 @@ class ToolConfigParser {
 
     for (final scope in InstallScope.values) {
       final context = 'install.${scope.name}';
-      final actionMap = _asMap(map[scope.name]);
+      final actionMap = YamlValue.asMap(map[scope.name]);
       // 允许工具只支持部分安装范围（如 Flutter 仅支持用户级）。
       if (actionMap == null) continue;
 
-      final modeText = _text(actionMap['mode']) ?? '';
+      final modeText = YamlValue.text(actionMap['mode']) ?? '';
       final mode = _installMode(modeText);
       if (mode == null) {
         errors.add(
@@ -408,20 +435,20 @@ class ToolConfigParser {
         continue;
       }
 
-      final manager = _text(actionMap['manager']);
+      final manager = YamlValue.text(actionMap['manager']);
       if (mode == InstallMode.manager && (manager == null || manager.isEmpty)) {
         errors.add('$context 缺少 manager');
       }
 
-      final executable = _text(actionMap['executable']);
-      final args = _stringList(actionMap['args']);
+      final executable = YamlValue.text(actionMap['executable']);
+      final args = YamlValue.stringList(actionMap['args']);
       final env = _parseStringMap(actionMap['env'], errors, '$context.env');
 
       ConfigFileSpec? configFile;
-      final configMap = _asMap(actionMap['configFile']);
+      final configMap = YamlValue.asMap(actionMap['configFile']);
       if (configMap != null) {
-        final from = _text(configMap['from']);
-        final to = _text(configMap['to']);
+        final from = YamlValue.text(configMap['from']);
+        final to = YamlValue.text(configMap['to']);
         if (from == null || from.isEmpty || to == null || to.isEmpty) {
           errors.add('$context.configFile 需要 from 和 to');
         } else {
@@ -436,8 +463,8 @@ class ToolConfigParser {
         args: args,
         env: env,
         configFile: configFile,
-        path: _text(actionMap['path']),
-        baseDir: _text(actionMap['baseDir']),
+        path: YamlValue.text(actionMap['path']),
+        baseDir: YamlValue.text(actionMap['baseDir']),
       );
     }
     if (result.isEmpty) {
@@ -446,29 +473,29 @@ class ToolConfigParser {
     return result;
   }
 
-  static UninstallSpec? _parseUninstall(Object? raw, List<String> errors) {
-    final map = _asMap(raw);
+  static UninstallSpec? _parseUninstall(Object? raw) {
+    final map = YamlValue.asMap(raw);
     if (map == null) return null;
     return UninstallSpec(
-      displayName: _text(map['displayName']),
-      args: _stringList(map['args']),
+      displayName: YamlValue.text(map['displayName']),
+      args: YamlValue.stringList(map['args']),
     );
   }
 
   static ShortcutConfig? _parseShortcut(Object? raw, List<String> errors) {
-    final map = _asMap(raw);
+    final map = YamlValue.asMap(raw);
     if (map == null) return null;
-    final target = _text(map['target']);
+    final target = YamlValue.text(map['target']);
     if (target == null || target.isEmpty) {
       errors.add('shortcut 缺少 target');
       return null;
     }
-    final name = _text(map['name']);
+    final name = YamlValue.text(map['name']);
     return ShortcutConfig(
       target: target,
       name: name == null || name.isEmpty ? null : name,
-      args: _stringList(map['args']),
-      desktop: _bool(map['desktop']) ?? true,
+      args: YamlValue.stringList(map['args']),
+      desktop: YamlValue.boolValue(map['desktop']) ?? true,
     );
   }
 
@@ -494,15 +521,15 @@ class ToolConfigParser {
     int index,
   ) {
     final context = 'mirrors[$index]';
-    final map = _asMap(raw);
+    final map = YamlValue.asMap(raw);
     if (map == null) {
       errors.add('$context 必须是键值映射');
       return null;
     }
 
-    final id = _text(map['id']) ?? '';
-    final name = _text(map['name']) ?? '';
-    final baseUrl = _text(map['baseUrl']) ?? '';
+    final id = YamlValue.text(map['id']) ?? '';
+    final name = YamlValue.text(map['name']) ?? '';
+    final baseUrl = YamlValue.text(map['baseUrl']) ?? '';
     if (id.isEmpty) errors.add('$context 缺少 id');
     if (name.isEmpty) errors.add('$context 缺少 name');
     if (baseUrl.isEmpty) {
@@ -523,9 +550,44 @@ class ToolConfigParser {
       id: id,
       name: name,
       baseUrl: baseUrl,
-      note: _text(map['note']),
+      note: YamlValue.text(map['note']),
       artifacts: artifacts,
     );
+  }
+
+  /// 列表写法 `[{id: ...}]` 或映射写法 `{id: {...}}` 均可。
+  static List<Map<String, Object?>> _namedEntries(
+    Object? raw,
+    List<String> errors,
+    String context,
+  ) {
+    if (raw == null) return const [];
+    if (raw is Map) {
+      final result = <Map<String, Object?>>[];
+      for (final entry in raw.entries) {
+        final map = YamlValue.asMap(entry.value);
+        if (map == null) {
+          errors.add('$context.${entry.key} 必须是键值映射');
+          continue;
+        }
+        result.add({'id': '${entry.key}', ...map});
+      }
+      return result;
+    }
+    if (raw is List) {
+      final result = <Map<String, Object?>>[];
+      for (var index = 0; index < raw.length; index++) {
+        final map = YamlValue.asMap(raw[index]);
+        if (map == null) {
+          errors.add('$context[$index] 必须是键值映射');
+          continue;
+        }
+        result.add(map);
+      }
+      return result;
+    }
+    errors.add('$context 必须是列表或映射');
+    return const [];
   }
 
   static List<ToolExtension> _parseExtensions(
@@ -533,30 +595,19 @@ class ToolConfigParser {
     List<String> errors,
   ) {
     final result = <ToolExtension>[];
-    if (raw == null) return result;
-    if (raw is! List) {
-      errors.add('extensions 必须是列表');
-      return result;
-    }
-    for (var index = 0; index < raw.length; index++) {
-      final context = 'extensions[$index]';
-      final map = _asMap(raw[index]);
-      if (map == null) {
-        errors.add('$context 必须是键值映射');
-        continue;
-      }
-      final id = _text(map['id']) ?? '';
+    for (final map in _namedEntries(raw, errors, 'extensions')) {
+      final id = YamlValue.text(map['id']) ?? '';
       if (id.isEmpty) {
-        errors.add('$context 缺少 id');
+        errors.add('extensions 项缺少 id');
         continue;
       }
       result.add(
         ToolExtension(
           id: id,
-          name: _text(map['name']) ?? id,
-          defaultEnabled: _bool(map['default']) ?? false,
-          locale: _text(map['locale']),
-          languages: _stringList(map['languages']),
+          name: YamlValue.text(map['name']) ?? id,
+          defaultEnabled: YamlValue.boolValue(map['default']) ?? false,
+          locale: YamlValue.text(map['locale']),
+          languages: YamlValue.stringList(map['languages']),
         ),
       );
     }
@@ -565,24 +616,13 @@ class ToolConfigParser {
 
   static List<ToolAddon> _parseAddons(Object? raw, List<String> errors) {
     final result = <ToolAddon>[];
-    if (raw == null) return result;
-    if (raw is! List) {
-      errors.add('addons 必须是列表');
-      return result;
-    }
-    for (var index = 0; index < raw.length; index++) {
-      final context = 'addons[$index]';
-      final map = _asMap(raw[index]);
-      if (map == null) {
-        errors.add('$context 必须是键值映射');
-        continue;
-      }
-      final id = _text(map['id']) ?? '';
-      final url = _text(map['url']);
-      final target = _text(map['target']);
-      if (id.isEmpty) errors.add('$context 缺少 id');
-      if (url == null || url.isEmpty) errors.add('$context 缺少 url');
-      if (target == null || target.isEmpty) errors.add('$context 缺少 target');
+    for (final map in _namedEntries(raw, errors, 'addons')) {
+      final id = YamlValue.text(map['id']) ?? '';
+      final url = YamlValue.text(map['url']);
+      final target = YamlValue.text(map['target']);
+      if (id.isEmpty) errors.add('addons 项缺少 id');
+      if (url == null || url.isEmpty) errors.add('addons.$id 缺少 url');
+      if (target == null || target.isEmpty) errors.add('addons.$id 缺少 target');
       if (id.isEmpty ||
           url == null ||
           url.isEmpty ||
@@ -593,12 +633,12 @@ class ToolConfigParser {
       result.add(
         ToolAddon(
           id: id,
-          name: _text(map['name']) ?? id,
-          defaultEnabled: _bool(map['default']) ?? false,
+          name: YamlValue.text(map['name']) ?? id,
+          defaultEnabled: YamlValue.boolValue(map['default']) ?? false,
           url: url,
-          fileName: _text(map['fileName']),
+          fileName: YamlValue.text(map['fileName']),
           target: target,
-          stripRoot: _text(map['stripRoot']),
+          stripRoot: YamlValue.text(map['stripRoot']),
         ),
       );
     }
@@ -610,67 +650,9 @@ class ToolConfigParser {
     List<String> errors,
     String context,
   ) {
-    final result = <String, String>{};
-    final map = _asMap(raw);
-    if (map == null) return result;
-    map.forEach((key, value) {
-      final text = _text(value);
-      if (key.trim().isEmpty || text == null) {
-        errors.add('$context.$key 必须是字符串');
-        return;
-      }
-      result[key] = text;
-    });
-    return result;
-  }
-
-  static Map<String, Object?>? _asMap(Object? value) {
-    if (value is YamlMap) {
-      return {
-        for (final entry in value.entries) '${entry.key}': _plain(entry.value),
-      };
-    }
-    if (value is Map) {
-      return {
-        for (final entry in value.entries) '${entry.key}': _plain(entry.value),
-      };
-    }
-    return null;
-  }
-
-  static Object? _plain(Object? value) {
-    if (value is YamlMap || value is Map) return _asMap(value);
-    if (value is YamlList || value is List) {
-      return [for (final item in value as Iterable) _plain(item)];
-    }
-    return value;
-  }
-
-  static String? _text(Object? value) {
-    if (value == null) return null;
-    if (value is String) return value.trim();
-    return '$value'.trim();
-  }
-
-  static List<String> _stringList(Object? value) {
-    if (value is! List) return <String>[];
-    return [
-      for (final item in value)
-        if (_text(item) != null && _text(item)!.isNotEmpty) _text(item)!,
-    ];
-  }
-
-  static bool? _bool(Object? value) {
-    if (value is bool) return value;
-    final text = _text(value)?.toLowerCase();
-    if (text == 'true') return true;
-    if (text == 'false') return false;
-    return null;
-  }
-
-  static int? _int(Object? value) {
-    if (value is int) return value;
-    if (value is num) return value.toInt();
-    return int.tryParse(_text(value) ?? '');
+    return YamlValue.stringMap(
+      raw,
+      onInvalid: (key) => errors.add('$context.$key 必须是字符串'),
+    );
   }
 }

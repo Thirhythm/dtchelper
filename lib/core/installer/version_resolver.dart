@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../models/mirror.dart';
 import '../models/tool_definition.dart';
 import '../system/download_client.dart';
+import '../system/path_utils.dart';
 
 class VersionUtils {
   VersionUtils._();
@@ -85,11 +86,12 @@ class VersionResolver {
     MirrorOption mirror,
   ) async {
     final entries = <String, VersionEntry>{};
+    final variables = tool.builtinVariables;
     for (final source in tool.version.listSources) {
       if (source.mirrorIds.isNotEmpty && !source.mirrorIds.contains(mirror.id)) {
         continue;
       }
-      final found = await _collectSource(source, mirror);
+      final found = await _collectSource(source, mirror, variables);
       if (found.isEmpty) continue;
       for (final entry in found) {
         if (entry.version.isEmpty) continue;
@@ -108,18 +110,19 @@ class VersionResolver {
   Future<List<VersionEntry>> _collectSource(
     VersionSource source,
     MirrorOption mirror,
+    Map<String, String> variables,
   ) async {
     switch (source.type) {
       case 'json':
-        return _collectJson(source, mirror);
+        return _collectJson(source, mirror, variables);
       case 'listing':
-        return _collectListing(source, mirror);
+        return _collectListing(source, mirror, variables);
       case 'textRegex':
-        return _collectText(source, mirror);
+        return _collectText(source, mirror, variables);
       case 'githubRelease':
-        return _collectGithubReleases(source, mirror);
+        return _collectGithubReleases(source, mirror, variables);
       case 'jsonIndex':
-        return _collectJsonIndex(source, mirror);
+        return _collectJsonIndex(source, mirror, variables);
       case 'constant':
         final value = source.value ?? '';
         return value.isEmpty ? const [] : [VersionEntry(value)];
@@ -131,11 +134,12 @@ class VersionResolver {
   Future<List<VersionEntry>> _collectJson(
     VersionSource source,
     MirrorOption mirror,
+    Map<String, String> variables,
   ) async {
     final entries = <VersionEntry>[];
     for (final urlTemplate in source.urls) {
       try {
-        final text = await _downloads.getString(_render(urlTemplate, mirror));
+        final text = await _downloads.getString(_render(urlTemplate, mirror, variables: variables));
         final data = jsonDecode(text);
         final items = _items(data, source.root);
         final filtered = items.where(
@@ -160,11 +164,12 @@ class VersionResolver {
   Future<List<VersionEntry>> _collectListing(
     VersionSource source,
     MirrorOption mirror,
+    Map<String, String> variables,
   ) async {
     final entries = <VersionEntry>[];
     for (final urlTemplate in source.urls) {
       try {
-        final text = await _downloads.getString(_render(urlTemplate, mirror));
+        final text = await _downloads.getString(_render(urlTemplate, mirror, variables: variables));
         final pattern = RegExp(source.pattern!, multiLine: true);
         final versions = <String>{};
         for (final candidate in _listingCandidates(text)) {
@@ -187,6 +192,7 @@ class VersionResolver {
                       source.downloadUrl!,
                       mirror,
                       extra: {'version': version},
+                      variables: variables,
                     ),
             ),
           );
@@ -201,11 +207,12 @@ class VersionResolver {
   Future<List<VersionEntry>> _collectText(
     VersionSource source,
     MirrorOption mirror,
+    Map<String, String> variables,
   ) async {
     final entries = <VersionEntry>[];
     for (final urlTemplate in source.urls) {
       try {
-        final text = await _downloads.getString(_render(urlTemplate, mirror));
+        final text = await _downloads.getString(_render(urlTemplate, mirror, variables: variables));
         final pattern = RegExp(source.pattern!, multiLine: true);
         final versions = <String>{};
         for (final match in pattern.allMatches(text)) {
@@ -231,6 +238,7 @@ class VersionResolver {
   Future<List<VersionEntry>> _collectGithubReleases(
     VersionSource source,
     MirrorOption mirror,
+    Map<String, String> variables,
   ) async {
     final entries = <VersionEntry>[];
     final assetPattern = RegExp(source.assetPattern!, multiLine: true);
@@ -272,6 +280,7 @@ class VersionResolver {
                 source.downloadUrl!,
                 mirror,
                 extra: {'tag': tag, 'asset': name},
+                variables: variables,
               ),
             );
             break;
@@ -285,7 +294,7 @@ class VersionResolver {
     if (source.listing != null && source.listing!.isNotEmpty) {
       try {
         final text = await _downloads.getString(
-          _render(source.listing!, mirror),
+          _render(source.listing!, mirror, variables: variables),
         );
         for (final match in RegExp(r'href="([^"]+)"').allMatches(text)) {
           final asset = match.group(1)!;
@@ -298,7 +307,12 @@ class VersionResolver {
                   .trim();
           add(
             version,
-            _render(source.downloadUrl!, mirror, extra: {'asset': asset}),
+            _render(
+              source.downloadUrl!,
+              mirror,
+              extra: {'asset': asset},
+              variables: variables,
+            ),
           );
         }
       } catch (_) {
@@ -311,11 +325,12 @@ class VersionResolver {
   Future<List<VersionEntry>> _collectJsonIndex(
     VersionSource source,
     MirrorOption mirror,
+    Map<String, String> variables,
   ) async {
     final entries = <VersionEntry>[];
     for (final urlTemplate in source.urls) {
       try {
-        final text = await _downloads.getString(_render(urlTemplate, mirror));
+        final text = await _downloads.getString(_render(urlTemplate, mirror, variables: variables));
         final data = jsonDecode(text);
         final items = _items(data, source.root);
         final filtered = items.where(
@@ -349,12 +364,13 @@ class VersionResolver {
     MirrorOption mirror,
   ) async {
     final spec = tool.version;
+    final variables = tool.builtinVariables;
     for (final source in spec.sources) {
       if (source.mirrorIds.isNotEmpty && !source.mirrorIds.contains(mirror.id)) {
         continue;
       }
       try {
-        final resolved = await _resolveSource(source, mirror);
+        final resolved = await _resolveSource(source, mirror, variables);
         if (resolved != null && resolved.version.isNotEmpty) {
           return resolved;
         }
@@ -375,16 +391,17 @@ class VersionResolver {
   Future<ResolvedVersion?> _resolveSource(
     VersionSource source,
     MirrorOption mirror,
+    Map<String, String> variables,
   ) async {
     switch (source.type) {
       case 'json':
-        return _resolveJson(source, mirror);
+        return _resolveJson(source, mirror, variables);
       case 'listing':
-        return _resolveListing(source, mirror);
+        return _resolveListing(source, mirror, variables);
       case 'textRegex':
-        return _resolveText(source, mirror);
+        return _resolveText(source, mirror, variables);
       case 'githubRelease':
-        return _resolveGithubRelease(source, mirror);
+        return _resolveGithubRelease(source, mirror, variables);
       case 'constant':
         return ResolvedVersion(source.value ?? '');
       default:
@@ -395,10 +412,11 @@ class VersionResolver {
   Future<ResolvedVersion?> _resolveJson(
     VersionSource source,
     MirrorOption mirror,
+    Map<String, String> variables,
   ) async {
     for (final urlTemplate in source.urls) {
       try {
-        final text = await _downloads.getString(_render(urlTemplate, mirror));
+        final text = await _downloads.getString(_render(urlTemplate, mirror, variables: variables));
         final data = jsonDecode(text);
         final items = _items(data, source.root);
         if (items.isEmpty) continue;
@@ -486,10 +504,11 @@ class VersionResolver {
   Future<ResolvedVersion?> _resolveListing(
     VersionSource source,
     MirrorOption mirror,
+    Map<String, String> variables,
   ) async {
     for (final urlTemplate in source.urls) {
       try {
-        final text = await _downloads.getString(_render(urlTemplate, mirror));
+        final text = await _downloads.getString(_render(urlTemplate, mirror, variables: variables));
         final candidates = _listingCandidates(text);
         final pattern = RegExp(source.pattern!, multiLine: true);
         final versions = <String>{};
@@ -509,7 +528,12 @@ class VersionResolver {
         final probe = source.probe;
         if (probe != null) {
           for (final version in sorted.take(probe.limit)) {
-            final url = _render(probe.url, mirror, extra: {'version': version});
+            final url = _render(
+              probe.url,
+              mirror,
+              extra: {'version': version},
+              variables: variables,
+            );
             if (await _downloads.exists(url)) {
               return ResolvedVersion(version);
             }
@@ -562,10 +586,11 @@ class VersionResolver {
   Future<ResolvedVersion?> _resolveText(
     VersionSource source,
     MirrorOption mirror,
+    Map<String, String> variables,
   ) async {
     for (final urlTemplate in source.urls) {
       try {
-        final text = await _downloads.getString(_render(urlTemplate, mirror));
+        final text = await _downloads.getString(_render(urlTemplate, mirror, variables: variables));
         final match = RegExp(source.pattern!, multiLine: true).firstMatch(text);
         if (match == null) continue;
         var value =
@@ -585,13 +610,14 @@ class VersionResolver {
   Future<ResolvedVersion?> _resolveGithubRelease(
     VersionSource source,
     MirrorOption mirror,
+    Map<String, String> variables,
   ) async {
     final assetPattern = RegExp(source.assetPattern!, multiLine: true);
 
     if (source.listing != null && source.listing!.isNotEmpty) {
       try {
         final text = await _downloads.getString(
-          _render(source.listing!, mirror),
+          _render(source.listing!, mirror, variables: variables),
         );
         for (final match in RegExp(r'href="([^"]+)"').allMatches(text)) {
           final asset = match.group(1)!;
@@ -606,6 +632,7 @@ class VersionResolver {
             source.downloadUrl!,
             mirror,
             extra: {'asset': asset},
+            variables: variables,
           );
           return ResolvedVersion(version, downloadUrl: url);
         }
@@ -635,6 +662,7 @@ class VersionResolver {
           source.downloadUrl!,
           mirror,
           extra: {'tag': tag, 'asset': name},
+          variables: variables,
         );
         return ResolvedVersion(version, downloadUrl: url);
       }
@@ -678,19 +706,16 @@ class VersionResolver {
     return result.trim();
   }
 
-  static String _baseUrl(MirrorOption mirror) {
-    var base = mirror.baseUrl.trim();
-    while (base.endsWith('/')) {
-      base = base.substring(0, base.length - 1);
-    }
-    return base;
-  }
-
   static String _render(
     String template,
     MirrorOption mirror, {
     Map<String, String> extra = const {},
+    Map<String, String> variables = const {},
   }) {
-    return renderTemplate(template, {'mirror': _baseUrl(mirror), ...extra});
+    return renderTemplate(template, {
+      ...variables,
+      'mirror': PathUtils.trimUrl(mirror.baseUrl),
+      ...extra,
+    });
   }
 }
