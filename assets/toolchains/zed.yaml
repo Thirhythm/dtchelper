@@ -1,0 +1,80 @@
+schema: 1
+id: zed
+order: 105
+name: Zed
+description: 高性能代码编辑器，内置 AI 与多人协作
+category: editor
+icon: https://svgl.app/library/zed-logo.svg
+homepage: https://zed.dev/
+
+detect:
+  executable: Zed.exe
+  versionArgs: ["--version"]
+  versionRegex: '(\d+\.\d+\.\d+)'
+  knownPaths:
+    - '%LOCALAPPDATA%\Programs\Zed\Zed.exe'
+    - '%LOCALAPPDATA%\Zed\Zed.exe'
+    - '%ProgramFiles%\Zed\Zed.exe'
+    - '%USERPROFILE%\scoop\apps\zed\current\Zed.exe'
+  managedBin: ''
+
+version:
+  fallback: '1.30.2'
+  list:
+    - type: json
+      urls:
+        - 'https://api.github.com/repos/zed-industries/zed/releases?per_page=100'
+      root: list
+      filters:
+        - path: prerelease
+          equals: false
+        - path: draft
+          equals: false
+        - path: tag_name
+          matches: '^v\d+\.\d+\.\d+$'
+      output: tag_name
+      stripPrefix: v
+  sources:
+    - type: json
+      urls:
+        - 'https://api.github.com/repos/zed-industries/zed/releases/latest'
+      output: tag_name
+      stripPrefix: v
+      order: first
+
+artifacts:
+  user:
+    fileName: 'Zed-x86_64.exe'
+    url: '{{mirror}}/zed-industries/zed/releases/download/v{{version}}/{{fileName}}'
+  system:
+    fileName: 'Zed-x86_64.exe'
+    url: '{{mirror}}/zed-industries/zed/releases/download/v{{version}}/{{fileName}}'
+
+install:
+  user:
+    mode: installer
+    executable: installer
+    args: ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-']
+  system:
+    mode: installer
+    executable: installer
+    args: ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-']
+
+shortcut:
+  name: Zed
+  target: Zed.exe
+
+uninstall:
+  displayName: 'Zed'
+  args: ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART']
+
+warnings:
+  - Zed 安装包为当前用户级安装（默认安装到 %LOCALAPPDATA%\Programs\Zed），系统级安装同样写入当前用户目录
+
+mirrors:
+  - id: official
+    name: 'GitHub 官方源'
+    baseUrl: 'https://github.com'
+    note: '暂无国内镜像，网络受限时可能下载缓慢'
+
+defaultMirror: official

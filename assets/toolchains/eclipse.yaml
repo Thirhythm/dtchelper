@@ -1,0 +1,54 @@
+schema: 1
+id: eclipse
+order: 107
+name: Eclipse IDE
+description: 经典 Java IDE，基于插件扩展
+category: editor
+icon: https://svgl.app/library/eclipse.svg
+homepage: https://www.eclipse.org/downloads/
+
+detect:
+  executable: eclipsec.exe
+  versionArgs: ["-version"]
+  versionRegex: 'Version:\s*([\d.]+)'
+  knownPaths:
+    - '%USERPROFILE%\eclipse\java-*\eclipse\eclipsec.exe'
+    - '%ProgramFiles%\eclipse\eclipsec.exe'
+    - '%ProgramFiles(x86)%\eclipse\eclipsec.exe'
+    - 'C:\eclipse\eclipsec.exe'
+  managedBin: ''
+
+version:
+  fallback: '2026-09'
+  list:
+    - type: textRegex
+      urls:
+        - '{{mirror}}/technology/epp/downloads/release/release.xml'
+      pattern: '<(?:past|present)>(\d{4}-\d{2})/R<'
+  sources:
+    - type: textRegex
+      urls:
+        - '{{mirror}}/technology/epp/downloads/release/release.xml'
+      pattern: '<present>(\d{4}-\d{2})/R</present>'
+      order: first
+
+artifacts:
+  user:
+    fileName: 'eclipse-java-{{version}}-R-win32-x86_64.zip'
+    url: '{{mirror}}/technology/epp/downloads/release/{{version}}/R/{{fileName}}'
+
+install:
+  user:
+    mode: portable
+
+shortcut:
+  name: Eclipse IDE
+  target: eclipse.exe
+
+mirrors:
+  - id: official
+    name: 'Eclipse 官方'
+    baseUrl: 'https://download.eclipse.org'
+    note: '国内下载速度可能较慢'
+
+defaultMirror: official

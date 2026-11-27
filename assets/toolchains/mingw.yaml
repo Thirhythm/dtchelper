@@ -38,8 +38,6 @@ version:
 install:
   user:
     mode: portable
-  system:
-    mode: portable-system
 
 mirrors:
   - id: nju

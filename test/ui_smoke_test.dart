@@ -10,6 +10,7 @@ import 'package:dtchelper/core/system/download_client.dart';
 import 'package:dtchelper/providers/app_providers.dart';
 import 'package:dtchelper/providers/settings_provider.dart';
 import 'package:dtchelper/providers/toolchains_provider.dart';
+import 'package:dtchelper/ui/widgets/tool_card.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -26,7 +27,7 @@ void main() {
       isEmpty,
       reason: loadResult.issues.map((issue) => issue.toString()).join('\n'),
     );
-    expect(loadResult.toolCount, 14);
+    expect(loadResult.toolCount, 21);
 
     // 模拟检测结果：前两个工具由本应用安装过，其余未安装。
     final installs = <String, InstallRecord>{};
@@ -73,7 +74,7 @@ void main() {
 
     expect(find.text('已配置工具链'), findsOneWidget);
     expect(find.text('Node.js'), findsOneWidget);
-    expect(find.text('Python'), findsOneWidget);
+    expect(find.text('Flutter'), findsOneWidget);
     expect(find.text('Visual Studio Code'), findsNothing);
     expect(find.text('升级'), findsOneWidget);
     expect(find.text('后台任务：空闲'), findsOneWidget);
@@ -84,10 +85,17 @@ void main() {
     expect(find.text('Visual Studio Code'), findsOneWidget);
     expect(find.text('自定义流程'), findsOneWidget);
 
-    await tester.tap(find.text('安装').first);
+    final pythonCard = find.ancestor(
+      of: find.text('Python'),
+      matching: find.byType(ToolCard),
+    );
+    await tester.tap(
+      find.descendant(of: pythonCard, matching: find.text('安装')),
+    );
     await tester.pumpAndSettle();
     expect(find.text('安装方式'), findsOneWidget);
     expect(find.text('下载源'), findsOneWidget);
+    expect(find.text('不使用编辑器'), findsOneWidget);
     expect(find.text('开始安装'), findsOneWidget);
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();

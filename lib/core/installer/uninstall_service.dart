@@ -81,6 +81,7 @@ class UninstallService {
 
     context.progress(0.85, '清理环境配置');
     await _cleanUserEnvironment(request, action, context);
+    await _removeShortcuts(tool, context);
 
     context.progress(0.95, '刷新检测结果');
     await Future<void>.delayed(const Duration(seconds: 1));
@@ -363,6 +364,41 @@ if (Test-Path -LiteralPath \$base) { Remove-Item -LiteralPath \$base -Recurse -F
         throw Exception('系统级 ${tool.name} 卸载失败，退出码 $code');
       }
       context.success('已删除 $base');
+    }
+  }
+
+  /// 删除安装时创建的当前用户开始菜单与桌面快捷方式。
+  Future<void> _removeShortcuts(ToolDefinition tool, TaskContext context) async {
+    final shortcut = tool.shortcut;
+    if (shortcut == null) return;
+    final name = (shortcut.name ?? tool.name).trim();
+    if (name.isEmpty) return;
+
+    final fileName = ProcessRunner.psQuote('$name.lnk');
+    final script =
+        '''
+\$ErrorActionPreference = 'SilentlyContinue'
+\$targets = @(
+  (Join-Path (Join-Path ([Environment]::GetFolderPath('StartMenu')) 'Programs') $fileName),
+  (Join-Path ([Environment]::GetFolderPath('Desktop')) $fileName)
+)
+foreach (\$target in \$targets) {
+  if (Test-Path -LiteralPath \$target) {
+    Remove-Item -LiteralPath \$target -Force
+    Write-Output ('REMOVED=' + \$target)
+  }
+}
+''';
+    final result = await ProcessRunner.powershell(
+      script,
+      timeout: const Duration(seconds: 30),
+    );
+    if (!result.ok) {
+      context.warning('清理快捷方式失败：${result.combined}');
+      return;
+    }
+    if (result.stdout.contains('REMOVED=')) {
+      context.log('已删除 $name 快捷方式');
     }
   }
 

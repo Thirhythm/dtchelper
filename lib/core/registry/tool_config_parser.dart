@@ -80,6 +80,7 @@ class ToolConfigParser {
     if (executable.isEmpty) errors.add('缺少 detect.executable');
     final versionArgs = _stringList(detectMap['versionArgs']);
     final versionRegex = _text(detectMap['versionRegex']);
+    final detectVersion = !(_bool(detectMap['skipVersion']) ?? false);
     final knownPaths = _stringList(detectMap['knownPaths']);
     final managedBin = _text(detectMap['managedBin']) ?? '';
 
@@ -88,7 +89,12 @@ class ToolConfigParser {
     final artifacts = _parseArtifacts(map['artifacts'], errors, 'artifacts');
     final install = _parseInstall(map['install'], errors);
     final uninstall = _parseUninstall(map['uninstall'], errors);
+    final shortcut = _parseShortcut(map['shortcut'], errors);
     final mirrorEnv = _parseStringMap(map['mirrorEnv'], errors, 'mirrorEnv');
+    final extensions = _parseExtensions(map['extensions'], errors);
+    final addons = _parseAddons(map['addons'], errors);
+    final extensionArgs = _stringList(map['extensionArgs']);
+    final localeFile = _text(map['localeFile']);
     final warnings = _stringList(map['warnings']);
     final supportsVersionInput = _bool(map['allowVersionInput']) ?? true;
 
@@ -122,6 +128,7 @@ class ToolConfigParser {
       executable: executable,
       versionArgs: versionArgs,
       versionRegex: versionRegex,
+      detectVersion: detectVersion,
       knownPaths: knownPaths,
       managedBinRelative: managedBin,
       homepage: homepage,
@@ -132,7 +139,12 @@ class ToolConfigParser {
       install: install,
       uninstall: uninstall,
       mirrorEnv: mirrorEnv,
+      extensions: extensions,
+      addons: addons,
+      extensionArgs: extensionArgs,
+      localeFile: localeFile,
       installWarnings: warnings,
+      shortcut: shortcut,
       supportsVersionInput: supportsVersionInput,
       order: _int(map['order']) ?? 0,
       sourcePath: source,
@@ -384,10 +396,8 @@ class ToolConfigParser {
     for (final scope in InstallScope.values) {
       final context = 'install.${scope.name}';
       final actionMap = _asMap(map[scope.name]);
-      if (actionMap == null) {
-        errors.add('$context 不能为空');
-        continue;
-      }
+      // 允许工具只支持部分安装范围（如 Flutter 仅支持用户级）。
+      if (actionMap == null) continue;
 
       final modeText = _text(actionMap['mode']) ?? '';
       final mode = _installMode(modeText);
@@ -430,6 +440,9 @@ class ToolConfigParser {
         baseDir: _text(actionMap['baseDir']),
       );
     }
+    if (result.isEmpty) {
+      errors.add('install 需要至少声明 user 或 system 之一');
+    }
     return result;
   }
 
@@ -439,6 +452,23 @@ class ToolConfigParser {
     return UninstallSpec(
       displayName: _text(map['displayName']),
       args: _stringList(map['args']),
+    );
+  }
+
+  static ShortcutConfig? _parseShortcut(Object? raw, List<String> errors) {
+    final map = _asMap(raw);
+    if (map == null) return null;
+    final target = _text(map['target']);
+    if (target == null || target.isEmpty) {
+      errors.add('shortcut 缺少 target');
+      return null;
+    }
+    final name = _text(map['name']);
+    return ShortcutConfig(
+      target: target,
+      name: name == null || name.isEmpty ? null : name,
+      args: _stringList(map['args']),
+      desktop: _bool(map['desktop']) ?? true,
     );
   }
 
@@ -496,6 +526,83 @@ class ToolConfigParser {
       note: _text(map['note']),
       artifacts: artifacts,
     );
+  }
+
+  static List<ToolExtension> _parseExtensions(
+    Object? raw,
+    List<String> errors,
+  ) {
+    final result = <ToolExtension>[];
+    if (raw == null) return result;
+    if (raw is! List) {
+      errors.add('extensions 必须是列表');
+      return result;
+    }
+    for (var index = 0; index < raw.length; index++) {
+      final context = 'extensions[$index]';
+      final map = _asMap(raw[index]);
+      if (map == null) {
+        errors.add('$context 必须是键值映射');
+        continue;
+      }
+      final id = _text(map['id']) ?? '';
+      if (id.isEmpty) {
+        errors.add('$context 缺少 id');
+        continue;
+      }
+      result.add(
+        ToolExtension(
+          id: id,
+          name: _text(map['name']) ?? id,
+          defaultEnabled: _bool(map['default']) ?? false,
+          locale: _text(map['locale']),
+          languages: _stringList(map['languages']),
+        ),
+      );
+    }
+    return result;
+  }
+
+  static List<ToolAddon> _parseAddons(Object? raw, List<String> errors) {
+    final result = <ToolAddon>[];
+    if (raw == null) return result;
+    if (raw is! List) {
+      errors.add('addons 必须是列表');
+      return result;
+    }
+    for (var index = 0; index < raw.length; index++) {
+      final context = 'addons[$index]';
+      final map = _asMap(raw[index]);
+      if (map == null) {
+        errors.add('$context 必须是键值映射');
+        continue;
+      }
+      final id = _text(map['id']) ?? '';
+      final url = _text(map['url']);
+      final target = _text(map['target']);
+      if (id.isEmpty) errors.add('$context 缺少 id');
+      if (url == null || url.isEmpty) errors.add('$context 缺少 url');
+      if (target == null || target.isEmpty) errors.add('$context 缺少 target');
+      if (id.isEmpty ||
+          url == null ||
+          url.isEmpty ||
+          target == null ||
+          target.isEmpty) {
+        continue;
+      }
+      result.add(
+        ToolAddon(
+          id: id,
+          name: _text(map['name']) ?? id,
+          defaultEnabled: _bool(map['default']) ?? false,
+          url: url,
+          fileName: _text(map['fileName']),
+          target: target,
+          stripRoot: _text(map['stripRoot']),
+        ),
+      );
+    }
+    return result;
   }
 
   static Map<String, String> _parseStringMap(

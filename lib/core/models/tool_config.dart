@@ -154,6 +154,87 @@ class UninstallSpec {
   final List<String> args;
 }
 
+/// 安装完成后可选安装的编辑器扩展。
+class ToolExtension {
+  const ToolExtension({
+    required this.id,
+    required this.name,
+    this.defaultEnabled = false,
+    this.locale,
+    this.languages = const [],
+  });
+
+  /// 扩展标识（如 ms-ceintl.vscode-language-pack-zh-hans）。
+  final String id;
+
+  /// 安装对话框展示名。
+  final String name;
+
+  /// 是否默认勾选。
+  final bool defaultEnabled;
+
+  /// 扩展生效后写入的显示语言（如 zh-cn）。
+  final String? locale;
+
+  /// 适用的工具链 id；为空表示本地化等通用扩展，安装任意语言时都提供。
+  final List<String> languages;
+}
+
+/// 安装时可选的附加组件（如 Godot 导出模板）。
+class ToolAddon {
+  const ToolAddon({
+    required this.id,
+    required this.name,
+    required this.url,
+    required this.target,
+    this.defaultEnabled = false,
+    this.fileName,
+    this.stripRoot,
+  });
+
+  /// 附加组件标识。
+  final String id;
+
+  /// 安装对话框展示名。
+  final String name;
+
+  /// 是否默认勾选。
+  final bool defaultEnabled;
+
+  /// 下载地址模板，支持 {{mirror}} 与版本变量。
+  final String url;
+
+  /// 下载文件名模板；为空时取地址中的文件名。
+  final String? fileName;
+
+  /// 解压后复制到的目标目录模板，支持 %ENV% 与版本变量。
+  final String target;
+
+  /// 解压后仅复制该子目录的内容；为空表示复制整个解压结果。
+  final String? stripRoot;
+}
+
+/// 桌面快捷方式配置；声明后该工具视为桌面程序。
+class ShortcutConfig {
+  const ShortcutConfig({
+    required this.target,
+    this.name,
+    this.args = const [],
+    this.desktop = true,
+  });
+
+  /// 目标可执行文件：绝对路径，或相对已安装程序目录的文件名。
+  final String target;
+
+  /// 快捷方式显示名；为空时使用工具名称。
+  final String? name;
+
+  final List<String> args;
+
+  /// 是否提供“创建桌面快捷方式”选项。
+  final bool desktop;
+}
+
 /// 安装后把示例配置复制为正式配置（如 php.ini）。
 class ConfigFileSpec {
   const ConfigFileSpec({required this.from, required this.to});

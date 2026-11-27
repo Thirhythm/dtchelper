@@ -31,15 +31,14 @@ artifacts:
   user:
     fileName: 'sublime_text_build_{{version}}_x64.zip'
     url: '{{mirror}}/{{fileName}}'
-  system:
-    fileName: 'sublime_text_build_{{version}}_x64.zip'
-    url: '{{mirror}}/{{fileName}}'
 
 install:
   user:
     mode: portable
-  system:
-    mode: portable-system
+
+shortcut:
+  name: Sublime Text
+  target: sublime_text.exe
 
 allowVersionInput: false
 

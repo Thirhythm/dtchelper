@@ -48,18 +48,10 @@ artifacts:
   user:
     fileName: 'php-{{version}}-Win32-vs17-x64.zip'
     url: '{{mirror}}/{{fileName}}'
-  system:
-    fileName: 'php-{{version}}-Win32-vs17-x64.zip'
-    url: '{{mirror}}/{{fileName}}'
 
 install:
   user:
     mode: portable
-    configFile:
-      from: php.ini-development
-      to: php.ini
-  system:
-    mode: portable-system
     configFile:
       from: php.ini-development
       to: php.ini

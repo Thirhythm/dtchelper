@@ -121,12 +121,32 @@ steps:
       isEmpty,
       reason: ToolRegistry.issues.map((issue) => issue.toString()).join('\n'),
     );
-    expect(ToolRegistry.tools.length, 14);
+    expect(ToolRegistry.tools.length, 21);
+    expect(ToolRegistry.byId('godot'), isNotNull);
+    expect(ToolRegistry.byId('flutter'), isNotNull);
     expect(ToolRegistry.byId('node'), isNotNull);
     expect(ToolRegistry.byId('cursor'), isNotNull);
     expect(ToolRegistry.byId('idea'), isNotNull);
+    expect(ToolRegistry.byId('pycharm'), isNotNull);
     expect(ToolRegistry.byId('sublime'), isNotNull);
     expect(ToolRegistry.byId('neovim'), isNotNull);
+    expect(ToolRegistry.byId('eclipse'), isNotNull);
+    expect(ToolRegistry.byId('trae-cn'), isNotNull);
+    expect(ToolRegistry.byId('dev-cpp'), isNotNull);
+  });
+
+  test('Godot 提供导出模板附加项', () {
+    final godot = ToolRegistry.byId('godot')!;
+    expect(godot.category, ToolCategory.devEnvironment);
+    expect(godot.addons.map((addon) => addon.id), contains('export-templates'));
+    expect(godot.addons.first.defaultEnabled, isTrue);
+    expect(godot.addons.first.target, contains('export_templates'));
+  });
+
+  test('Flutter 仅支持用户级安装', () {
+    final flutter = ToolRegistry.byId('flutter')!;
+    expect(flutter.installScopes, [InstallScope.user]);
+    expect(flutter.installFor(InstallScope.system), isNull);
   });
 
   test('工具配置均包含可用的下载源', () {
@@ -166,6 +186,63 @@ steps:
     expect(ToolRegistry.byId('mingw')!.supportsVersionInput, isTrue);
     expect(ToolRegistry.byId('sublime')!.supportsVersionInput, isFalse);
     expect(ToolRegistry.byId('cursor')!.supportsVersionInput, isFalse);
+  });
+
+  group('编辑器扩展按语言配置', () {
+    test('本地化扩展与语言扩展合并', () {
+      final vscode = ToolRegistry.byId('vscode')!;
+      final pythonExtensions = vscode.extensionsFor('python').map((e) => e.id);
+      expect(pythonExtensions, contains('ms-python.python'));
+      expect(
+        pythonExtensions,
+        contains('ms-ceintl.vscode-language-pack-zh-hans'),
+      );
+      expect(vscode.hasExtensionsFor('python'), isTrue);
+      expect(vscode.hasExtensionsFor('node'), isFalse);
+    });
+
+    test('仅列出配置了该语言扩展的编辑器', () {
+      final pythonEditors = [
+        for (final tool in ToolRegistry.tools)
+          if (tool.isEditor && tool.hasExtensionsFor('python')) tool.id,
+      ];
+      expect(pythonEditors, containsAll(['vscode', 'cursor', 'pycharm']));
+      expect(pythonEditors, isNot(contains('idea')));
+      expect(pythonEditors, isNot(contains('neovim')));
+
+      final javaEditors = [
+        for (final tool in ToolRegistry.tools)
+          if (tool.isEditor && tool.hasExtensionsFor('jdk')) tool.id,
+      ];
+      expect(javaEditors, containsAll(['vscode', 'cursor', 'idea']));
+      expect(javaEditors, isNot(contains('pycharm')));
+    });
+
+    test('未声明 languages 的扩展对所有语言生效', () {
+      final cursor = ToolRegistry.byId('cursor')!;
+      expect(cursor.extensionsFor('go').map((e) => e.id), ['golang.go']);
+      expect(cursor.hasExtensionsFor('node'), isFalse);
+    });
+
+    test('JetBrains IDE 使用 installPlugins 安装扩展', () {
+      final pycharm = ToolRegistry.byId('pycharm')!;
+      expect(pycharm.extensionArgs, ['installPlugins', '{{id}}']);
+      expect(
+        pycharm.extensionsFor('python').map((e) => e.id),
+        contains('com.intellij.zh'),
+      );
+
+      final idea = ToolRegistry.byId('idea')!;
+      expect(idea.extensionArgs, ['installPlugins', '{{id}}']);
+      expect(
+        idea.extensionsFor('jdk').map((e) => e.id),
+        contains('com.intellij.zh'),
+      );
+
+      // VS Code / Cursor 未声明参数时回退到 --install-extension。
+      expect(ToolRegistry.byId('vscode')!.extensionArgs, isEmpty);
+      expect(ToolRegistry.byId('cursor')!.extensionArgs, isEmpty);
+    });
   });
 
   group('VersionResolver 版本列表', () {
@@ -350,6 +427,45 @@ steps:
     expect(restored.installs['node']?.scope, InstallScope.user);
     expect(restored.defaultScope, InstallScope.system);
     expect(restored.configureMirrorEnv, isFalse);
+  });
+
+  group('SystemProxy', () {
+    test('未启用时一律直连', () {
+      expect(
+        const SystemProxy().findProxy(Uri.parse('https://example.com')),
+        'DIRECT',
+      );
+    });
+
+    test('按协议选择代理并遵循例外列表', () {
+      const proxy = SystemProxy(
+        enabled: true,
+        servers: {'http': '127.0.0.1:10808', 'https': '127.0.0.1:10809'},
+        bypass: ['<local>', '127.*', '*.local'],
+      );
+      expect(
+        proxy.findProxy(Uri.parse('https://download.jetbrains.com/x.zip')),
+        'PROXY 127.0.0.1:10809',
+      );
+      expect(
+        proxy.findProxy(Uri.parse('http://example.com')),
+        'PROXY 127.0.0.1:10808',
+      );
+      expect(proxy.findProxy(Uri.parse('https://localhost')), 'DIRECT');
+      expect(proxy.findProxy(Uri.parse('https://127.0.0.1')), 'DIRECT');
+      expect(proxy.findProxy(Uri.parse('https://printer.local')), 'DIRECT');
+    });
+
+    test('仅配置 http 代理时 https 复用该代理', () {
+      const proxy = SystemProxy(
+        enabled: true,
+        servers: {'http': '127.0.0.1:7890'},
+      );
+      expect(
+        proxy.findProxy(Uri.parse('https://example.com')),
+        'PROXY 127.0.0.1:7890',
+      );
+    });
   });
 }
 

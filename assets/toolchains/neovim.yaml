@@ -46,15 +46,10 @@ artifacts:
   user:
     fileName: 'nvim-win64.zip'
     url: '{{mirror}}/neovim/neovim/releases/download/v{{version}}/{{fileName}}'
-  system:
-    fileName: 'nvim-win64.zip'
-    url: '{{mirror}}/neovim/neovim/releases/download/v{{version}}/{{fileName}}'
 
 install:
   user:
     mode: portable
-  system:
-    mode: portable-system
 
 mirrors:
   - id: official

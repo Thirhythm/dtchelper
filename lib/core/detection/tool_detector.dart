@@ -7,6 +7,7 @@ import '../models/tool_definition.dart';
 import '../models/toolchain_info.dart';
 import '../registry/tool_registry.dart';
 import '../system/data_paths.dart';
+import '../system/file_pattern.dart';
 import '../system/process_runner.dart';
 
 /// 检测本机工具链：受管目录 → 常见安装目录 → PATH。
@@ -23,7 +24,7 @@ class ToolDetector {
     final managed = _managedExecutable(tool);
     if (managed != null) candidates.add(managed);
     for (final known in tool.knownPaths) {
-      candidates.addAll(_expandPattern(_expandEnv(known)));
+      candidates.addAll(expandFilePattern(_expandEnv(known)));
     }
     candidates.addAll(await _whereCandidates(tool));
 
@@ -34,6 +35,17 @@ class ToolDetector {
       if (!seen.add(normalized.toLowerCase())) continue;
       final file = File(normalized);
       if (!file.existsSync()) continue;
+
+      // 无法通过命令行输出版本的编辑器（如 Electron 应用）仅按文件存在判断。
+      if (!tool.detectVersion) {
+        return ToolchainInfo(
+          definition: tool,
+          state: ToolchainState.installed,
+          version: managedVersion(tool.id),
+          executablePath: normalized,
+          source: _sourceLabel(normalized),
+        );
+      }
 
       final output = await ProcessRunner.run(
         normalized,
@@ -74,7 +86,8 @@ class ToolDetector {
     ];
     for (final dir in currentDirs) {
       final executable = p.join(dir, tool.managedBinRelative, tool.executable);
-      if (File(executable).existsSync()) return executable;
+      final matches = expandFilePattern(executable);
+      if (matches.isNotEmpty) return matches.first;
     }
     return null;
   }
@@ -88,6 +101,7 @@ class ToolDetector {
   }
 
   Future<List<String>> _whereCandidates(ToolDefinition tool) async {
+    if (tool.executable.contains('*')) return const [];
     final name = tool.executable.toLowerCase().endsWith('.exe')
         ? tool.executable.substring(0, tool.executable.length - 4)
         : tool.executable;
@@ -138,44 +152,5 @@ class ToolDetector {
       }
       return match.group(0)!;
     });
-  }
-
-  /// 支持 * 通配符的路径展开。
-  static List<String> _expandPattern(String pattern) {
-    if (!pattern.contains('*')) {
-      return File(pattern).existsSync() ? [pattern] : const [];
-    }
-
-    final rawParts = pattern.split(r'\');
-    final parts = rawParts;
-    final results = <String>[];
-
-    void walk(int index, String current) {
-      if (index >= parts.length) {
-        if (File(current).existsSync()) results.add(current);
-        return;
-      }
-      final part = parts[index];
-      if (part.contains('*')) {
-        final dir = Directory(index == 0 ? part : current);
-        if (!dir.existsSync()) return;
-        final regex = RegExp(
-          '^${RegExp.escape(part).replaceAll(r'\*', '.*')}\$',
-          caseSensitive: false,
-        );
-        for (final entity in dir.listSync()) {
-          final name = p.basename(entity.path);
-          if (regex.hasMatch(name)) {
-            walk(index + 1, index == 0 ? entity.path : p.join(current, name));
-          }
-        }
-        return;
-      }
-      final next = index == 0 ? part : (part.isEmpty ? current : p.join(current, part));
-      walk(index + 1, next);
-    }
-
-    walk(0, '');
-    return results;
   }
 }

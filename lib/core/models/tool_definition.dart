@@ -22,9 +22,15 @@ class ToolDefinition {
     required this.install,
     this.uninstall,
     this.versionRegex,
+    this.detectVersion = true,
     this.defaultMirrorId,
     this.mirrorEnv = const {},
+    this.extensions = const [],
+    this.addons = const [],
+    this.extensionArgs = const [],
+    this.localeFile,
     this.installWarnings = const [],
+    this.shortcut,
     this.supportsVersionInput = true,
     this.order = 0,
     this.sourcePath,
@@ -45,6 +51,9 @@ class ToolDefinition {
 
   /// 从版本命令输出中提取版本号的正则（第一个捕获组优先）。
   final String? versionRegex;
+
+  /// 是否执行可执行文件探测版本；无法通过命令行输出版本的编辑器应关闭。
+  final bool detectVersion;
 
   /// 常见安装位置，支持 %ENV% 与通配符 *。
   final List<String> knownPaths;
@@ -74,8 +83,23 @@ class ToolDefinition {
   /// 安装后可选的国内镜像环境变量。
   final Map<String, String> mirrorEnv;
 
+  /// 安装完成后可选安装的编辑器扩展。
+  final List<ToolExtension> extensions;
+
+  /// 安装时可选一并安装的附加组件（如下载导出模板）。
+  final List<ToolAddon> addons;
+
+  /// 扩展安装命令参数模板（{{id}} 为扩展标识）；为空时使用 VS Code 风格参数。
+  final List<String> extensionArgs;
+
+  /// 保存显示语言的配置文件（支持 %ENV% 变量）。
+  final String? localeFile;
+
   /// 安装完成后需要提示的额外信息。
   final List<String> installWarnings;
+
+  /// 桌面程序快捷方式配置；为空表示非桌面程序。
+  final ShortcutConfig? shortcut;
 
   /// 是否允许在安装对话框手动指定版本。
   final bool supportsVersionInput;
@@ -99,6 +123,24 @@ class ToolDefinition {
   /// 是否有可切换的镜像源；仅配置单一官方源时安装时不展示选择。
   bool get hasMirrorChoice => mirrors.length > 1;
 
+  /// 是否为编辑器。
+  bool get isEditor => category == ToolCategory.editor;
+
+  /// 是否为桌面程序（安装后创建快捷方式）。
+  bool get isDesktopApp => shortcut != null;
+
+  /// 适用于指定工具的扩展（未声明 languages 的扩展视为通用扩展）。
+  List<ToolExtension> extensionsFor(String toolId) => [
+        for (final extension in extensions)
+          if (extension.languages.isEmpty ||
+              extension.languages.contains(toolId))
+            extension,
+      ];
+
+  /// 是否为指定工具配置了专属扩展（用于筛选可搭配的编辑器）。
+  bool hasExtensionsFor(String toolId) =>
+      extensions.any((extension) => extension.languages.contains(toolId));
+
   /// 是否声明了可安装版本列表来源。
   bool get hasVersionList => version.listSources.isNotEmpty;
 
@@ -107,6 +149,12 @@ class ToolDefinition {
       hasMirrorChoice ? [...mirrors, MirrorOption.custom] : mirrors;
 
   ArtifactConfig? artifactFor(InstallScope scope) => artifacts[scope];
+
+  /// 工具支持的安装范围（未配置的范围不展示）。
+  List<InstallScope> get installScopes => [
+        for (final scope in InstallScope.values)
+          if (install.containsKey(scope)) scope,
+      ];
 
   InstallActionConfig? installFor(InstallScope scope) => install[scope];
 

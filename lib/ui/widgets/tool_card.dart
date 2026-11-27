@@ -28,6 +28,7 @@ class ToolCard extends ConsumerWidget {
     final theme = FluentTheme.of(context);
     final accent = theme.accentColor;
     final secondary = theme.resources.textFillColorSecondary;
+    final installedVersion = info.version ?? record?.version;
 
     return Card(
       padding: const EdgeInsets.all(16),
@@ -79,11 +80,13 @@ class ToolCard extends ConsumerWidget {
                         children: [
                           Row(
                             children: [
-                              Text(
-                                'v${info.version ?? record?.version ?? '—'}',
-                                style: const TextStyle(fontWeight: FontWeight.w600),
-                              ),
-                              const SizedBox(width: 8),
+                              if (installedVersion != null) ...[
+                                Text(
+                                  'v$installedVersion',
+                                  style: const TextStyle(fontWeight: FontWeight.w600),
+                                ),
+                                const SizedBox(width: 8),
+                              ],
                               if (info.source != null)
                                 Text(info.source!, style: TextStyle(fontSize: 12, color: secondary)),
                             ],

@@ -1,0 +1,59 @@
+schema: 1
+id: dev-cpp
+order: 16
+name: Dev-C++
+description: 轻量级 C/C++ IDE，内置 TDM-GCC
+category: devEnvironment
+homepage: https://github.com/Embarcadero/Dev-Cpp
+
+detect:
+  executable: devcpp.exe
+  skipVersion: true
+  knownPaths:
+    - '%ProgramFiles(x86)%\Embarcadero\Dev-Cpp\devcpp.exe'
+    - '%ProgramFiles%\Embarcadero\Dev-Cpp\devcpp.exe'
+    - '%ProgramFiles(x86)%\Dev-Cpp\devcpp.exe'
+    - '%ProgramFiles%\Dev-Cpp\devcpp.exe'
+    - '%LOCALAPPDATA%\Programs\Dev-Cpp\devcpp.exe'
+  managedBin: ''
+
+version:
+  list:
+    - type: githubRelease
+      api: 'https://api.github.com/repos/Embarcadero/Dev-Cpp/releases?per_page=100'
+      assetPattern: 'Embarcadero_Dev-Cpp_([\d.]+)_TDM-GCC_9\.2_Setup\.exe$'
+      downloadUrl: '{{mirror}}/Embarcadero/Dev-Cpp/releases/download/{{tag}}/{{asset}}'
+  sources:
+    - type: githubRelease
+      api: 'https://api.github.com/repos/Embarcadero/Dev-Cpp/releases/latest'
+      assetPattern: 'Embarcadero_Dev-Cpp_([\d.]+)_TDM-GCC_9\.2_Setup\.exe$'
+      downloadUrl: '{{mirror}}/Embarcadero/Dev-Cpp/releases/download/{{tag}}/{{asset}}'
+
+install:
+  user:
+    mode: installer
+    executable: installer
+    args: ['/S']
+  system:
+    mode: installer
+    executable: installer
+    args: ['/S']
+
+shortcut:
+  name: Dev-C++
+  target: devcpp.exe
+
+uninstall:
+  displayName: 'Embarcadero Dev-Cpp'
+  args: ['/S']
+
+warnings:
+  - Dev-C++ 安装程序固定安装到 Program Files，用户级安装同样会请求管理员授权
+
+mirrors:
+  - id: official
+    name: 'GitHub 官方'
+    baseUrl: 'https://github.com'
+    note: '暂无国内镜像，网络受限时可能下载缓慢'
+
+defaultMirror: official

@@ -1,0 +1,73 @@
+schema: 1
+id: flutter
+order: 15
+name: Flutter
+description: Flutter 跨平台 UI 框架，包含 Dart SDK 与 flutter 命令
+category: devEnvironment
+icon: https://svgl.app/library/flutter.svg
+homepage: https://flutter.dev/
+
+detect:
+  executable: flutter.bat
+  versionArgs: ["--version"]
+  versionRegex: 'Flutter\s+(\d+\.\d+\.\d+)'
+  knownPaths:
+    - '%LOCALAPPDATA%\flutter\bin\flutter.bat'
+    - 'C:\flutter\bin\flutter.bat'
+    - 'C:\src\flutter\bin\flutter.bat'
+    - '%USERPROFILE%\flutter\bin\flutter.bat'
+    - '%USERPROFILE%\fvm\default\bin\flutter.bat'
+    - '%USERPROFILE%\scoop\apps\flutter\current\bin\flutter.bat'
+  managedBin: bin
+
+version:
+  fallback: '3.50.1'
+  list:
+    - type: json
+      urls:
+        - '{{mirror}}/releases_windows.json'
+      root: releases
+      filters:
+        - path: channel
+          equals: stable
+        - path: version
+          matches: '^\d+\.\d+\.\d+$'
+      output: version
+  sources:
+    - type: json
+      urls:
+        - '{{mirror}}/releases_windows.json'
+      root: releases
+      filters:
+        - path: channel
+          equals: stable
+        - path: version
+          matches: '^\d+\.\d+\.\d+$'
+      output: version
+      order: max
+
+artifacts:
+  user:
+    fileName: 'flutter_windows_{{version}}-stable.zip'
+    url: '{{mirror}}/stable/windows/{{fileName}}'
+
+install:
+  user:
+    mode: portable
+
+warnings:
+  - Flutter 仅支持用户级安装；开发 Windows 桌面应用还需 Git 与 Visual Studio C++ 生成工具
+
+mirrorEnv:
+  PUB_HOSTED_URL: 'https://pub.flutter-io.cn'
+  FLUTTER_STORAGE_BASE_URL: 'https://storage.flutter-io.cn'
+
+mirrors:
+  - id: flutter-io
+    name: 'Flutter 中国镜像'
+    baseUrl: 'https://storage.flutter-io.cn/flutter_infra_release/releases'
+  - id: official
+    name: '官方源'
+    baseUrl: 'https://storage.googleapis.com/flutter_infra_release/releases'
+
+defaultMirror: flutter-io

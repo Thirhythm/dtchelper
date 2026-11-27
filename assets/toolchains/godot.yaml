@@ -1,0 +1,75 @@
+schema: 1
+id: godot
+order: 17
+name: Godot
+description: 开源游戏引擎，支持 2D / 3D 项目开发与多平台导出
+category: devEnvironment
+icon: https://svgl.app/library/godot.svg
+homepage: https://godotengine.org/
+
+detect:
+  executable: 'Godot_v*_win64.exe'
+  versionArgs: ["--version"]
+  versionRegex: '^(\d+\.\d+(?:\.\d+)?)'
+  knownPaths:
+    - '%LOCALAPPDATA%\Programs\Godot\Godot*.exe'
+    - '%ProgramFiles%\Godot\Godot*.exe'
+  managedBin: ''
+
+version:
+  fallback: '4.4.1'
+  list:
+    - type: json
+      urls:
+        - 'https://api.github.com/repos/godotengine/godot/releases?per_page=100'
+      root: list
+      filters:
+        - path: prerelease
+          equals: false
+        - path: draft
+          equals: false
+        - path: tag_name
+          matches: '^\d+\.\d+(?:\.\d+)?-stable$'
+      output: tag_name
+      stripSuffix: '-stable'
+  sources:
+    - type: json
+      urls:
+        - 'https://api.github.com/repos/godotengine/godot/releases/latest'
+      output: tag_name
+      stripSuffix: '-stable'
+      order: first
+
+artifacts:
+  user:
+    fileName: 'Godot_v{{version}}-stable_win64.exe.zip'
+    url: '{{mirror}}/godotengine/godot/releases/download/{{version}}-stable/{{fileName}}'
+  system:
+    fileName: 'Godot_v{{version}}-stable_win64.exe.zip'
+    url: '{{mirror}}/godotengine/godot/releases/download/{{version}}-stable/{{fileName}}'
+
+install:
+  user:
+    mode: portable
+  system:
+    mode: portable-system
+
+shortcut:
+  name: Godot
+  target: 'Godot_v*_win64.exe'
+
+addons:
+  - id: export-templates
+    name: 导出模板
+    default: true
+    fileName: 'Godot_v{{version}}-stable_export_templates.tpz'
+    url: '{{mirror}}/godotengine/godot/releases/download/{{version}}-stable/{{fileName}}'
+    target: '%APPDATA%\Godot\export_templates\{{version}}.stable'
+
+mirrors:
+  - id: official
+    name: 'GitHub 官方源'
+    baseUrl: 'https://github.com'
+    note: '暂无国内镜像，网络受限时可能下载缓慢'
+
+defaultMirror: official

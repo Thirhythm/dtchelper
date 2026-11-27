@@ -23,7 +23,15 @@ class _InstallToolDialogState extends ConsumerState<InstallToolDialog> {
   late String _mirrorId;
   late TextEditingController _customUrl;
   late bool _configureEnv;
+  late bool _createDesktopShortcut;
+  late Set<String> _extensions;
+  late Set<String> _addons;
   String? _urlError;
+
+  /// 可搭配的编辑器（配置了该语言扩展的编辑器）。
+  late List<ToolDefinition> _editorCandidates;
+  ToolDefinition? _editor;
+  Set<String> _editorExtensions = {};
 
   String _versionValue = '';
   List<VersionEntry> _versions = const [];
@@ -37,14 +45,73 @@ class _InstallToolDialogState extends ConsumerState<InstallToolDialog> {
   void initState() {
     super.initState();
     final settings = ref.read(settingsProvider);
-    _scope = settings.defaultScope;
+    final scopes = _tool.installScopes;
+    // 默认安装方式不可用时回退到该工具支持的第一个范围。
+    _scope = scopes.contains(settings.defaultScope)
+        ? settings.defaultScope
+        : scopes.first;
     _mirrorId = _tool.defaultMirror.id;
     _customUrl = TextEditingController();
     _configureEnv = settings.configureMirrorEnv;
+    _createDesktopShortcut = _tool.shortcut?.desktop ?? false;
+    _extensions = {
+      for (final extension in _tool.extensions)
+        if (extension.defaultEnabled) extension.id,
+    };
+    _addons = {
+      for (final addon in _tool.addons)
+        if (addon.defaultEnabled) addon.id,
+    };
+    _editorCandidates = [
+      for (final info in ref.read(toolchainsProvider).sortedInfos)
+        if (info.definition.isEditor &&
+            info.definition.hasExtensionsFor(_tool.id))
+          info.definition,
+    ];
+    _editor = _defaultEditor();
+    if (_editor != null) {
+      _editorExtensions = _defaultEditorExtensions(_editor!);
+    }
     if (_tool.supportsVersionInput) {
       _loadingVersions = true;
       _loadVersions();
     }
+  }
+
+  /// 默认选中第一个已安装的编辑器。
+  ToolDefinition? _defaultEditor() {
+    final state = ref.read(toolchainsProvider);
+    for (final editor in _editorCandidates) {
+      if (state.infoFor(editor.id)?.isInstalled ?? false) return editor;
+    }
+    return null;
+  }
+
+  Set<String> _defaultEditorExtensions(ToolDefinition editor) => {
+        for (final extension in editor.extensionsFor(_tool.id))
+          if (extension.defaultEnabled) extension.id,
+      };
+
+  bool _editorInstalled(List<ToolchainInfo> infos, ToolDefinition editor) {
+    for (final info in infos) {
+      if (info.definition.id == editor.id) return info.isInstalled;
+    }
+    return false;
+  }
+
+  void _selectEditor(String id) {
+    ToolDefinition? editor;
+    for (final candidate in _editorCandidates) {
+      if (candidate.id == id) {
+        editor = candidate;
+        break;
+      }
+    }
+    setState(() {
+      _editor = editor;
+      _editorExtensions =
+          editor == null ? <String>{} : _defaultEditorExtensions(editor);
+    });
   }
 
   @override
@@ -111,6 +178,7 @@ class _InstallToolDialogState extends ConsumerState<InstallToolDialog> {
     final theme = FluentTheme.of(context);
     final options = _tool.mirrorOptions;
     final fixedVersion = !_tool.supportsVersionInput;
+    final infos = ref.watch(toolchainsProvider).sortedInfos;
 
     return ContentDialog(
       title: Text('安装 ${_tool.name}'),
@@ -122,22 +190,29 @@ class _InstallToolDialogState extends ConsumerState<InstallToolDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('安装方式'),
-              const SizedBox(height: 6),
-              RadioGroup<InstallScope>(
-                groupValue: _scope,
-                onChanged: (value) {
-                  if (value != null) setState(() => _scope = value);
-                },
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: const [
-                    RadioButton(value: InstallScope.user, content: Text('用户级')),
-                    SizedBox(height: 4),
-                    RadioButton(value: InstallScope.system, content: Text('系统级')),
-                  ],
+              if (_tool.installScopes.length > 1) ...[
+                const Text('安装方式'),
+                const SizedBox(height: 6),
+                RadioGroup<InstallScope>(
+                  groupValue: _scope,
+                  onChanged: (value) {
+                    if (value != null) setState(() => _scope = value);
+                  },
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final scope in _tool.installScopes)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: RadioButton(
+                            value: scope,
+                            content: Text(scope.label),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
+              ],
               if (_tool.hasMirrorChoice) ...[
                 const SizedBox(height: 16),
                 const Text('下载源'),
@@ -249,12 +324,110 @@ class _InstallToolDialogState extends ConsumerState<InstallToolDialog> {
                   ),
                 ],
               ],
+              if (_editorCandidates.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                const Text('编辑器'),
+                const SizedBox(height: 6),
+                ComboBox<String>(
+                  value: _editor?.id ?? '',
+                  isExpanded: true,
+                  items: [
+                    const ComboBoxItem<String>(
+                      value: '',
+                      child: Text('不使用编辑器'),
+                    ),
+                    for (final editor in _editorCandidates)
+                      ComboBoxItem<String>(
+                        value: editor.id,
+                        child: Text(
+                          _editorInstalled(infos, editor)
+                              ? editor.name
+                              : '${editor.name}（未安装）',
+                        ),
+                      ),
+                  ],
+                  onChanged: (value) => _selectEditor(value ?? ''),
+                ),
+                if (_editor != null) ...[
+                  if (!_editorInstalled(infos, _editor!)) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      '${_editor!.name} 未安装，将同时安装',
+                      style: TextStyle(fontSize: 12, color: Colors.orange),
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  Text(
+                    '${_editor!.name} 扩展',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.resources.textFillColorSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  for (final extension in _editor!.extensionsFor(_tool.id))
+                    Checkbox(
+                      checked: _editorExtensions.contains(extension.id),
+                      onChanged: (value) => setState(() {
+                        if (value ?? false) {
+                          _editorExtensions.add(extension.id);
+                        } else {
+                          _editorExtensions.remove(extension.id);
+                        }
+                      }),
+                      content: Text(extension.name),
+                    ),
+                ],
+              ],
+              if (_tool.addons.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                const Text('附加内容'),
+                const SizedBox(height: 6),
+                for (final addon in _tool.addons)
+                  Checkbox(
+                    checked: _addons.contains(addon.id),
+                    onChanged: (value) => setState(() {
+                      if (value ?? false) {
+                        _addons.add(addon.id);
+                      } else {
+                        _addons.remove(addon.id);
+                      }
+                    }),
+                    content: Text(addon.name),
+                  ),
+              ],
+              if (_tool.extensions.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                const Text('附加组件'),
+                const SizedBox(height: 6),
+                for (final extension in _tool.extensions)
+                  Checkbox(
+                    checked: _extensions.contains(extension.id),
+                    onChanged: (value) => setState(() {
+                      if (value ?? false) {
+                        _extensions.add(extension.id);
+                      } else {
+                        _extensions.remove(extension.id);
+                      }
+                    }),
+                    content: Text(extension.name),
+                  ),
+              ],
               if (_tool.mirrorEnv.isNotEmpty) ...[
                 const SizedBox(height: 16),
                 Checkbox(
                   checked: _configureEnv,
                   onChanged: (value) => setState(() => _configureEnv = value ?? false),
                   content: const Text('安装后配置镜像环境变量'),
+                ),
+              ],
+              if (_tool.shortcut != null && _tool.shortcut!.desktop) ...[
+                const SizedBox(height: 16),
+                Checkbox(
+                  checked: _createDesktopShortcut,
+                  onChanged: (value) =>
+                      setState(() => _createDesktopShortcut = value ?? false),
+                  content: const Text('创建桌面快捷方式'),
                 ),
               ],
             ],
@@ -290,13 +463,28 @@ class _InstallToolDialogState extends ConsumerState<InstallToolDialog> {
 
     await ref.read(settingsProvider.notifier).update(
           (settings) => settings.copyWith(
-            defaultScope: _scope,
+            // 仅单一安装范围的工具不覆盖用户默认设置。
+            defaultScope: _tool.installScopes.length > 1 ? _scope : null,
             configureMirrorEnv: _configureEnv,
           ),
         );
 
     final version = _versionValue.trim();
     final selected = _findVersion(version);
+    final editor = _editor;
+    final editorExtensions = _editorExtensions.toList();
+
+    if (editor != null &&
+        !(ref.read(toolchainsProvider).infoFor(editor.id)?.isInstalled ??
+            false)) {
+      ref.read(toolchainsProvider.notifier).install(
+            tool: editor,
+            scope: _scope,
+            mirror: editor.defaultMirror,
+            createDesktopShortcut: editor.shortcut?.desktop ?? false,
+          );
+    }
+
     ref.read(toolchainsProvider.notifier).install(
           tool: tool,
           scope: _scope,
@@ -304,6 +492,13 @@ class _InstallToolDialogState extends ConsumerState<InstallToolDialog> {
           configureEnv: _configureEnv,
           version: version.isEmpty ? null : version,
           downloadUrl: selected?.downloadUrl,
+          extensions: _extensions.toList(),
+          addons: _addons,
+          editor: editor,
+          editorExtensions: editorExtensions,
+          createDesktopShortcut: tool.shortcut != null &&
+              tool.shortcut!.desktop &&
+              _createDesktopShortcut,
         );
 
     navigator.pop();

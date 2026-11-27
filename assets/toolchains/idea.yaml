@@ -43,15 +43,22 @@ artifacts:
   user:
     fileName: 'idea-{{version}}.win.zip'
     url: '{{mirror}}/idea/{{fileName}}'
-  system:
-    fileName: 'idea-{{version}}.win.zip'
-    url: '{{mirror}}/idea/{{fileName}}'
 
 install:
   user:
     mode: portable
-  system:
-    mode: portable-system
+
+shortcut:
+  name: IntelliJ IDEA
+  target: idea64.exe
+
+extensionArgs: ['installPlugins', '{{id}}']
+
+extensions:
+  - id: com.intellij.zh
+    name: 中文语言包
+    default: true
+    languages: [jdk]
 
 mirrors:
   - id: official

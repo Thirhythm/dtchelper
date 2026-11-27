@@ -79,6 +79,11 @@ class ToolchainsNotifier extends Notifier<ToolchainsState> {
     bool configureEnv = true,
     String? version,
     String? downloadUrl,
+    List<String> extensions = const [],
+    Set<String> addons = const {},
+    ToolDefinition? editor,
+    List<String> editorExtensions = const [],
+    bool createDesktopShortcut = false,
   }) {
     return ref.read(taskQueueProvider.notifier).enqueue(
       title: '安装 ${tool.name}（${scope.label}）',
@@ -92,6 +97,11 @@ class ToolchainsNotifier extends Notifier<ToolchainsState> {
                 configureEnv: configureEnv,
                 version: version,
                 downloadUrl: downloadUrl,
+                extensions: extensions,
+                addons: addons,
+                editor: editor,
+                editorExtensions: editorExtensions,
+                createDesktopShortcut: createDesktopShortcut,
               ),
               context,
             );

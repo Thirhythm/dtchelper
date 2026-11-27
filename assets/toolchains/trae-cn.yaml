@@ -1,0 +1,73 @@
+schema: 1
+id: trae-cn
+order: 108
+name: TRAE CN
+description: 字节跳动 AI 编程 IDE，国内版
+category: editor
+homepage: https://www.trae.cn/
+
+detect:
+  executable: 'Trae CN.exe'
+  skipVersion: true
+  knownPaths:
+    - '%LOCALAPPDATA%\Programs\Trae CN\Trae CN.exe'
+    - '%LOCALAPPDATA%\Programs\TraeCN\TraeCN.exe'
+    - '%ProgramFiles%\Trae CN\Trae CN.exe'
+  managedBin: ''
+
+version:
+  list:
+    - type: json
+      urls:
+        - 'https://api.trae.cn/icube/api/v1/native/version/trae/cn/latest'
+      root: 'data.manifest.win32.versions'
+      filters:
+        - path: region
+          equals: cn
+        - path: arch
+          equals: x64
+      output: version
+      download: url
+  sources:
+    - type: json
+      urls:
+        - 'https://api.trae.cn/icube/api/v1/native/version/trae/cn/latest'
+      root: 'data.manifest.win32.versions'
+      filters:
+        - path: region
+          equals: cn
+        - path: arch
+          equals: x64
+      output: version
+      download: url
+      order: first
+
+install:
+  user:
+    mode: installer
+    executable: installer
+    args: ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/MERGETASKS=!runcode']
+  system:
+    mode: installer
+    executable: installer
+    args: ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/MERGETASKS=!runcode']
+
+shortcut:
+  name: TRAE CN
+  target: Trae CN.exe
+
+uninstall:
+  displayName: 'Trae CN'
+  args: ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART']
+
+allowVersionInput: false
+
+warnings:
+  - TRAE CN 安装程序为当前用户安装，系统级安装同样写入用户目录
+
+mirrors:
+  - id: official
+    name: 'TRAE CN 官方 CDN'
+    baseUrl: 'https://lf-cdn.trae.com.cn'
+
+defaultMirror: official

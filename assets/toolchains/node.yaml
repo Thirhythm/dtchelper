@@ -3,7 +3,7 @@ id: node
 order: 10
 name: Node.js
 description: JavaScript 运行时，附带 npm 包管理器
-category: languageSdk
+category: devEnvironment
 icon: https://svgl.app/library/nodejs.svg
 homepage: https://nodejs.org/
 

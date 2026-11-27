@@ -1,0 +1,73 @@
+schema: 1
+id: pycharm
+order: 106
+name: PyCharm
+description: JetBrains Python IDE，免费版即可使用
+category: editor
+icon: https://svgl.app/library/pycharm.svg
+homepage: https://www.jetbrains.com/pycharm/
+
+detect:
+  executable: pycharm.bat
+  versionArgs: ["--version"]
+  versionRegex: 'PyCharm\s+(\d+\.\d+(?:\.\d+){0,3})'
+  knownPaths:
+    - '%LOCALAPPDATA%\Programs\PyCharm\bin\pycharm.bat'
+    - '%LOCALAPPDATA%\JetBrains\PyCharm\bin\pycharm.bat'
+    - '%ProgramFiles%\JetBrains\PyCharm*\bin\pycharm.bat'
+    - '%LOCALAPPDATA%\JetBrains\Toolbox\apps\PyCharm-P\ch-*\*\bin\pycharm.bat'
+    - '%LOCALAPPDATA%\JetBrains\Toolbox\apps\PyCharm-C\ch-*\*\bin\pycharm.bat'
+    - '%ProgramFiles%\dtcHelper\toolchains\pycharm\current\bin\pycharm.bat'
+  managedBin: bin
+
+version:
+  fallback: '2026.3'
+  list:
+    - type: json
+      urls:
+        - 'https://data.services.jetbrains.com/products/releases?code=PCP&type=release'
+      root: PCP
+      filters:
+        - path: type
+          equals: release
+        - path: downloads.windowsZip.link
+          exists: true
+      output: version
+      download: downloads.windowsZip.link
+  sources:
+    - type: json
+      urls:
+        - 'https://data.services.jetbrains.com/products/releases?code=PCP&latest=true&type=release'
+      root: PCP
+      output: version
+      download: downloads.windowsZip.link
+      order: first
+
+artifacts:
+  user:
+    fileName: 'pycharm-{{version}}.win.zip'
+    url: '{{mirror}}/python/{{fileName}}'
+
+install:
+  user:
+    mode: portable
+
+shortcut:
+  name: PyCharm
+  target: pycharm64.exe
+
+extensionArgs: ['installPlugins', '{{id}}']
+
+extensions:
+  - id: com.intellij.zh
+    name: 中文语言包
+    default: true
+    languages: [python]
+
+mirrors:
+  - id: official
+    name: 'JetBrains 官方'
+    baseUrl: 'https://download.jetbrains.com'
+    note: '中国访问时自动跳转 JetBrains 中国 CDN'
+
+defaultMirror: official

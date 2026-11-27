@@ -12,7 +12,9 @@ void main() {
     expect(infos.length, ToolRegistry.tools.length);
     for (final info in infos) {
       if (info.isInstalled) {
-        expect(info.version, isNotNull, reason: info.definition.name);
+        if (info.definition.detectVersion) {
+          expect(info.version, isNotNull, reason: info.definition.name);
+        }
         expect(info.executablePath, isNotNull, reason: info.definition.name);
         expect(File(info.executablePath!).existsSync(), isTrue, reason: info.definition.name);
       }

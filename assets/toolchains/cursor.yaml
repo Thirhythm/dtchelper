@@ -43,11 +43,49 @@ install:
     executable: installer
     args: ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/MERGETASKS=!runcode']
 
+shortcut:
+  name: Cursor
+  target: Cursor.exe
+
 uninstall:
   displayName: 'Cursor'
   args: ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART']
 
 allowVersionInput: false
+
+extensions:
+  - id: ms-python.python
+    name: Python 扩展
+    default: true
+    languages: [python]
+  - id: redhat.java
+    name: Java 语言支持
+    default: true
+    languages: [jdk]
+  - id: golang.go
+    name: Go 语言支持
+    default: true
+    languages: [go]
+  - id: rust-lang.rust-analyzer
+    name: Rust Analyzer
+    default: true
+    languages: [rust]
+  - id: bmewburn.vscode-intelephense-client
+    name: PHP Intelephense
+    default: true
+    languages: [php]
+  - id: Dart-Code.dart-code
+    name: Dart 扩展
+    default: true
+    languages: [dart]
+  - id: ms-dotnettools.csharp
+    name: C# 扩展
+    default: true
+    languages: [dotnet]
+  - id: ms-vscode.cpptools
+    name: C/C++ 扩展
+    default: true
+    languages: [mingw]
 
 warnings:
   - Cursor 仅提供系统级安装包，用户级安装也可能触发管理员授权
