@@ -68,10 +68,10 @@ class TaskDock extends ConsumerWidget {
                   child: ProgressBar(value: (current!.progress ?? 0) * 100),
                 ),
               ],
-              if (queue.tasks.isNotEmpty) ...[
+              if (activeCount > 0) ...[
                 const SizedBox(width: 12),
                 Text(
-                  '${queue.tasks.length} 个任务',
+                  '$activeCount 个任务',
                   style: TextStyle(fontSize: 12, color: secondary),
                 ),
               ],
@@ -220,14 +220,6 @@ class _TaskCenterDialogState extends ConsumerState<TaskCenterDialog> {
                           ),
                           if (activeTask.isActive)
                             Button(onPressed: activeTask.cancel, child: const Text('取消')),
-                          const SizedBox(width: 8),
-                          Tooltip(
-                            message: '关闭',
-                            child: IconButton(
-                              onPressed: () => Navigator.of(context).pop(),
-                              icon: const Icon(FluentIcons.chrome_close, size: 12),
-                            ),
-                          ),
                         ],
                       ),
                       Text(
