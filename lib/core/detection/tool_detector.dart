@@ -8,92 +8,148 @@ import '../models/toolchain_info.dart';
 import '../registry/tool_registry.dart';
 import '../system/data_paths.dart';
 import '../system/file_pattern.dart';
+import '../system/path_utils.dart';
 import '../system/process_runner.dart';
 
 /// 检测本机工具链：受管目录 → 常见安装目录 → PATH。
 class ToolDetector {
   const ToolDetector();
 
-  /// 并行检测全部工具，限制并发数避免同时启动过多子进程。
-  Future<List<ToolchainInfo>> detectAll() async {
+  /// 单次版本命令的最长等待时间。
+  static const Duration _versionTimeout = Duration(seconds: 8);
+
+  /// 并行探测版本的并发上限。
+  static const int _probeConcurrency = 6;
+
+  /// 分两阶段检测：先只做文件系统定位并立即返回结果，
+  /// 再并发执行版本命令逐个回调，避免界面等待所有子进程。
+  Future<List<ToolchainInfo>> detectAll({
+    void Function(ToolchainInfo info)? onResult,
+  }) async {
     final tools = ToolRegistry.tools;
     if (tools.isEmpty) return const [];
 
-    final results = List<ToolchainInfo?>.filled(tools.length, null);
+    final locations = <List<String>>[];
+    final results = <ToolchainInfo>[];
+    for (final tool in tools) {
+      final candidates = _locate(tool);
+      locations.add(candidates);
+      final info = _infoFromLocation(tool, candidates);
+      results.add(info);
+      onResult?.call(info);
+    }
+
     var next = 0;
     Future<void> worker() async {
       while (true) {
         final index = next++;
         if (index >= tools.length) return;
-        results[index] = await detect(tools[index]);
+        final tool = tools[index];
+        final info = results[index];
+        // 未安装、无需版本命令或已有受管版本记录的工具直接使用定位结果。
+        if (!info.isInstalled || !tool.detectVersion || info.version != null) {
+          continue;
+        }
+
+        final errors = <String>[];
+        final probed = await _probe(tool, locations[index], errors);
+        results[index] = probed ??
+            ToolchainInfo(
+              definition: tool,
+              state: ToolchainState.missing,
+              message: errors.isEmpty ? '未检测到安装' : errors.first,
+            );
+        onResult?.call(results[index]);
       }
     }
 
-    const concurrency = 4;
     await Future.wait([
-      for (var i = 0; i < concurrency && i < tools.length; i++) worker(),
+      for (var i = 0; i < _probeConcurrency && i < tools.length; i++) worker(),
     ]);
-    return [for (final info in results) info!];
+    return results;
   }
 
+  /// 单个工具的完整检测（定位 + 版本探测），供安装、卸载流程复用。
   Future<ToolchainInfo> detect(ToolDefinition tool) async {
-    final seen = <String>{};
-    final errors = <String>[];
-
-    // 优先检查受管目录与常见安装位置，未命中时才查询 PATH。
-    final localCandidates = <String>[];
-    final managed = _managedExecutable(tool);
-    if (managed != null) localCandidates.add(managed);
-    for (final known in tool.knownPaths) {
-      localCandidates.addAll(expandFilePattern(_expandEnv(known)));
+    final candidates = _locate(tool);
+    final info = _infoFromLocation(tool, candidates);
+    if (!info.isInstalled || !tool.detectVersion || info.version != null) {
+      return info;
     }
-    final local = await _probe(tool, localCandidates, seen, errors);
-    if (local != null) return local;
 
-    final fromPath = await _probe(
-      tool,
-      await _whereCandidates(tool),
-      seen,
-      errors,
+    final errors = <String>[];
+    final probed = await _probe(tool, candidates, errors);
+    return probed ??
+        ToolchainInfo(
+          definition: tool,
+          state: ToolchainState.missing,
+          message: errors.isEmpty ? '未检测到安装' : errors.first,
+        );
+  }
+
+  /// 收集所有存在的候选可执行文件，顺序即优先级。
+  List<String> _locate(ToolDefinition tool) {
+    final candidates = <String>[];
+    final managed = _managedExecutable(tool);
+    if (managed != null) candidates.add(managed);
+    for (final known in tool.knownPaths) {
+      candidates.addAll(expandFilePattern(_expandEnv(known)));
+    }
+    candidates.addAll(_pathCandidates(tool));
+
+    final seen = <String>{};
+    final result = <String>[];
+    for (final candidate in candidates) {
+      final normalized = p.normalize(candidate);
+      if (seen.add(normalized.toLowerCase())) result.add(normalized);
+    }
+    return result;
+  }
+
+  ToolchainInfo _infoFromLocation(
+    ToolDefinition tool,
+    List<String> candidates,
+  ) {
+    if (candidates.isEmpty) {
+      return ToolchainInfo(
+        definition: tool,
+        state: ToolchainState.missing,
+        message: '未检测到安装',
+      );
+    }
+
+    final path = candidates.first;
+    final managed = path.toLowerCase().startsWith(
+      DataPaths.toolchainsDir.toLowerCase(),
     );
-    if (fromPath != null) return fromPath;
-
+    // 受管安装的版本记录可信，直接据此判断是否需要升级，无需执行版本命令。
+    final version = managed ? managedVersion(tool.id) : null;
+    final outdated = version != null && _isOutdated(tool, version);
     return ToolchainInfo(
       definition: tool,
-      state: ToolchainState.missing,
-      message: errors.isEmpty ? '未检测到安装' : errors.first,
+      state: outdated ? ToolchainState.outdated : ToolchainState.installed,
+      version: version,
+      executablePath: path,
+      source: _sourceLabel(path),
+      message: outdated ? '可升级到 ${tool.fallbackVersion}' : null,
     );
   }
 
   Future<ToolchainInfo?> _probe(
     ToolDefinition tool,
     Iterable<String> candidates,
-    Set<String> seen,
     List<String> errors,
   ) async {
     for (final candidate in candidates) {
-      final normalized = p.normalize(candidate);
-      if (!seen.add(normalized.toLowerCase())) continue;
-      if (!File(normalized).existsSync()) continue;
-
-      // 无法通过命令行输出版本的编辑器（如 Electron 应用）仅按文件存在判断。
-      if (!tool.detectVersion) {
-        return ToolchainInfo(
-          definition: tool,
-          state: ToolchainState.installed,
-          version: managedVersion(tool.id),
-          executablePath: normalized,
-          source: _sourceLabel(normalized),
-        );
-      }
+      if (!File(candidate).existsSync()) continue;
 
       final output = await ProcessRunner.run(
-        normalized,
+        candidate,
         tool.versionArgs,
-        timeout: const Duration(seconds: 8),
+        timeout: _versionTimeout,
         runInShell:
-            normalized.toLowerCase().endsWith('.cmd') ||
-            normalized.toLowerCase().endsWith('.bat'),
+            candidate.toLowerCase().endsWith('.cmd') ||
+            candidate.toLowerCase().endsWith('.bat'),
       );
       final version = _parseVersion(tool, output.combined);
       if (version == null || version.isEmpty) {
@@ -106,8 +162,8 @@ class ToolDetector {
         definition: tool,
         state: outdated ? ToolchainState.outdated : ToolchainState.installed,
         version: version,
-        executablePath: normalized,
-        source: _sourceLabel(normalized),
+        executablePath: candidate,
+        source: _sourceLabel(candidate),
         message: outdated ? '可升级到 ${tool.fallbackVersion}' : null,
       );
     }
@@ -137,18 +193,37 @@ class ToolDetector {
     return value.isEmpty ? null : value;
   }
 
-  Future<List<String>> _whereCandidates(ToolDefinition tool) async {
-    if (tool.executable.contains('*')) return const [];
-    final name = tool.executable.toLowerCase().endsWith('.exe')
-        ? tool.executable.substring(0, tool.executable.length - 4)
-        : tool.executable;
-    final result = await ProcessRunner.run('where.exe', [name], timeout: const Duration(seconds: 8));
-    if (!result.ok) return const [];
-    return result.stdout
-        .split(RegExp(r'\r?\n'))
-        .map((line) => line.trim())
-        .where((line) => line.isNotEmpty && !line.toLowerCase().contains('windowsapps'))
-        .toList();
+  /// 直接扫描 PATH 目录定位可执行文件，避免为每个工具启动 where.exe。
+  List<String> _pathCandidates(ToolDefinition tool) {
+    final executable = tool.executable;
+    if (executable.contains('*')) return const [];
+    // 同时匹配同名的 .exe/.cmd/.bat，兼容 npm/scoop 等生成的包装脚本。
+    final base = p.extension(executable).isEmpty
+        ? executable
+        : p.basenameWithoutExtension(executable);
+    final names = <String>{
+      executable,
+      '$base.exe',
+      '$base.cmd',
+      '$base.bat',
+    }.toList();
+
+    final pathValue =
+        Platform.environment['Path'] ?? Platform.environment['PATH'] ?? '';
+    final results = <String>[];
+    for (final entry in PathUtils.splitPath(pathValue)) {
+      var dir = entry;
+      if (dir.length >= 2 && dir.startsWith('"') && dir.endsWith('"')) {
+        dir = dir.substring(1, dir.length - 1);
+      }
+      // 跳过应用商店别名，避免探测时误启动商店。
+      if (dir.toLowerCase().contains('windowsapps')) continue;
+      for (final name in names) {
+        final candidate = p.join(dir, name);
+        if (File(candidate).existsSync()) results.add(candidate);
+      }
+    }
+    return results;
   }
 
   String? _parseVersion(ToolDefinition tool, String output) {

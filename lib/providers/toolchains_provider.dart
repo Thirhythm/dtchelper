@@ -56,7 +56,20 @@ class ToolchainsNotifier extends Notifier<ToolchainsState> {
     state = ToolchainsState(toolchains: state.toolchains, detecting: true);
     List<ToolchainInfo>? results;
     try {
-      results = await ref.read(toolDetectorProvider).detectAll();
+      // 定位与版本探测分阶段回调，先展示可执行文件位置，再逐步补全版本。
+      results = await ref.read(toolDetectorProvider).detectAll(
+            onResult: (info) {
+              if (!ref.mounted) return;
+              state = ToolchainsState(
+                toolchains: [
+                  for (final existing in state.toolchains)
+                    if (existing.definition.id != info.definition.id) existing,
+                  info,
+                ],
+                detecting: true,
+              );
+            },
+          );
     } catch (_) {
       // 检测失败时保留上一次结果，避免未处理异常中断界面。
     } finally {

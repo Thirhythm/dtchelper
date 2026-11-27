@@ -73,22 +73,65 @@ class ProcessRunner {
       },
     );
 
+    var timedOut = false;
     int exitCode;
     try {
       exitCode = await process.exitCode.timeout(timeout);
     } on TimeoutException {
-      process.kill();
+      timedOut = true;
       exitCode = -1;
+      await _terminateProcessTree(process);
     }
 
-    final outBytes = await outFuture.catchError((_) => BytesBuilder(copy: false));
-    final errBytes = await errFuture.catchError((_) => BytesBuilder(copy: false));
+    final buffers = Future.wait([
+      outFuture.catchError((_) => BytesBuilder(copy: false)),
+      errFuture.catchError((_) => BytesBuilder(copy: false)),
+    ]);
+    // 超时后子进程树可能仍占用输出管道，限制等待时间避免调用方被卡住。
+    final collected = timedOut
+        ? await buffers.timeout(
+            const Duration(seconds: 1),
+            onTimeout: () => [
+              BytesBuilder(copy: false),
+              BytesBuilder(copy: false),
+            ],
+          )
+        : await buffers;
+    final outBytes = collected[0];
+    final errBytes = collected[1];
 
     return ProcessOutput(
       exitCode: exitCode,
       stdout: decodeBytes(outBytes.takeBytes()),
       stderr: decodeBytes(errBytes.takeBytes()),
     );
+  }
+
+  /// 超时后终止进程及其子进程，避免批处理/包装进程残留并占住输出管道。
+  static Future<void> _terminateProcessTree(Process process) async {
+    if (!Platform.isWindows) {
+      try {
+        process.kill();
+      } catch (_) {}
+      return;
+    }
+    try {
+      final killer = await Process.start(
+        'taskkill.exe',
+        ['/PID', '${process.pid}', '/T', '/F'],
+      );
+      await killer.exitCode.timeout(
+        const Duration(seconds: 2),
+        onTimeout: () {
+          killer.kill();
+          return -1;
+        },
+      );
+    } catch (_) {
+      try {
+        process.kill();
+      } catch (_) {}
+    }
   }
 
   /// 执行 PowerShell 脚本，统一 UTF-8 输出，避免中文乱码。
