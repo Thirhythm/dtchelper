@@ -19,7 +19,7 @@ detect:
   managedBin: ''
 
 version:
-  fallback: '3.13.7'
+  fallback: '3.13.17'
   list:
     - type: listing
       urls:

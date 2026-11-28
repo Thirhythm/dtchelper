@@ -18,7 +18,7 @@ detect:
   managedBin: bin
 
 version:
-  fallback: '3.13.2'
+  fallback: '3.14.1'
   list:
     - type: listing
       urls:

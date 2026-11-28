@@ -21,7 +21,7 @@ detect:
   managedBin: bin
 
 version:
-  fallback: '2026.3'
+  fallback: '2026.3.0.1'
   list:
     - type: json
       urls:

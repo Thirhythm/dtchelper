@@ -19,7 +19,7 @@ detect:
   managedBin: ''
 
 version:
-  fallback: '1.100.0'
+  fallback: '1.100.1'
   list:
     - type: json
       urls:

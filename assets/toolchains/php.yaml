@@ -18,7 +18,7 @@ detect:
   managedBin: ''
 
 version:
-  fallback: '8.4.28'
+  fallback: '8.5.13'
   list:
     - type: json
       urls:
