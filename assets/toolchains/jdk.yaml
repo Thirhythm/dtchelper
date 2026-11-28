@@ -2,7 +2,7 @@ schema: 1
 id: jdk
 order: 30
 name: JDK
-description: Eclipse Temurin JDK 21（Java 开发工具包）
+description: Eclipse Temurin JDK（Java 开发工具包）
 category: languageSdk
 icon: https://svgl.app/library/java.svg
 homepage: https://adoptium.net/
@@ -13,13 +13,20 @@ detect:
   versionRegex: 'version\s+"([^"]+)"'
   knownPaths:
     - '%JAVA_HOME%\bin\java.exe'
-    - '%ProgramFiles%\Eclipse Adoptium\jdk-21*\bin\java.exe'
-    - '%ProgramFiles%\Java\jdk-21*\bin\java.exe'
+    - '%ProgramFiles%\Eclipse Adoptium\jdk-*\bin\java.exe'
+    - '%ProgramFiles%\Java\jdk-*\bin\java.exe'
   managedBin: bin
 
 version:
-  fallback: '21.0.8+9'
+  fallback: '25.0.5.1+2'
   list:
+    - type: json
+      urls:
+        - 'https://api.adoptium.net/v3/assets/feature_releases/25/ga?architecture=x64&image_type=jdk&os=windows&vendor=eclipse&page=0&page_size=10'
+        - 'https://api.adoptium.net/v3/assets/feature_releases/25/ga?architecture=x64&image_type=jdk&os=windows&vendor=eclipse&page=1&page_size=10'
+      root: list
+      output: release_name
+      stripPrefix: jdk-
     - type: json
       urls:
         - 'https://api.adoptium.net/v3/assets/feature_releases/21/ga?architecture=x64&image_type=jdk&os=windows&vendor=eclipse&page=0&page_size=10'
@@ -27,7 +34,23 @@ version:
       root: list
       output: release_name
       stripPrefix: jdk-
+    - type: json
+      urls:
+        - 'https://api.adoptium.net/v3/assets/feature_releases/17/ga?architecture=x64&image_type=jdk&os=windows&vendor=eclipse&page=0&page_size=10'
+        - 'https://api.adoptium.net/v3/assets/feature_releases/17/ga?architecture=x64&image_type=jdk&os=windows&vendor=eclipse&page=1&page_size=10'
+      root: list
+      output: release_name
+      stripPrefix: jdk-
+    - type: json
+      urls:
+        - 'https://api.adoptium.net/v3/assets/feature_releases/11/ga?architecture=x64&image_type=jdk&os=windows&vendor=eclipse&page=0&page_size=10'
+        - 'https://api.adoptium.net/v3/assets/feature_releases/11/ga?architecture=x64&image_type=jdk&os=windows&vendor=eclipse&page=1&page_size=10'
+      root: list
+      output: release_name
+      stripPrefix: jdk-
   parts:
+    feature:
+      pattern: '^(\d+)'
     baseVersion:
       pattern: '^([^+]+)'
     build:
@@ -36,7 +59,7 @@ version:
   sources:
     - type: json
       urls:
-        - 'https://api.adoptium.net/v3/assets/latest/21/hotspot?architecture=x64&image_type=jdk&os=windows&vendor=eclipse'
+        - 'https://api.adoptium.net/v3/assets/latest/25/hotspot?architecture=x64&image_type=jdk&os=windows&vendor=eclipse'
       root: list
       output: release_name
       stripPrefix: 'jdk-'
@@ -44,11 +67,11 @@ version:
 
 artifacts:
   user:
-    fileName: 'OpenJDK21U-jdk_x64_windows_hotspot_{{baseVersion}}_{{build}}.zip'
-    url: '{{mirror}}/21/jdk/x64/windows/{{fileName}}'
+    fileName: 'OpenJDK{{feature}}U-jdk_x64_windows_hotspot_{{baseVersion}}_{{build}}.zip'
+    url: '{{mirror}}/{{feature}}/jdk/x64/windows/{{fileName}}'
   system:
-    fileName: 'OpenJDK21U-jdk_x64_windows_hotspot_{{baseVersion}}_{{build}}.msi'
-    url: '{{mirror}}/21/jdk/x64/windows/{{fileName}}'
+    fileName: 'OpenJDK{{feature}}U-jdk_x64_windows_hotspot_{{baseVersion}}_{{build}}.msi'
+    url: '{{mirror}}/{{feature}}/jdk/x64/windows/{{fileName}}'
 
 install:
   user:
@@ -73,8 +96,8 @@ mirrors:
     note: '通过 Adoptium API 解析并下载 GitHub Release'
     artifacts:
       user:
-        url: 'https://github.com/adoptium/temurin21-binaries/releases/download/jdk-{{baseVersion}}%2B{{build}}/{{fileName}}'
+        url: 'https://github.com/adoptium/temurin{{feature}}-binaries/releases/download/jdk-{{baseVersion}}%2B{{build}}/{{fileName}}'
       system:
-        url: 'https://github.com/adoptium/temurin21-binaries/releases/download/jdk-{{baseVersion}}%2B{{build}}/{{fileName}}'
+        url: 'https://github.com/adoptium/temurin{{feature}}-binaries/releases/download/jdk-{{baseVersion}}%2B{{build}}/{{fileName}}'
 
 defaultMirror: tuna

@@ -87,10 +87,26 @@ class _InstallToolDialogState extends ConsumerState<InstallToolDialog> {
     return null;
   }
 
+  /// 语言包类扩展（声明了 locale 的扩展）。
+  bool _isLanguagePack(ToolExtension extension) =>
+      extension.locale?.isNotEmpty ?? false;
+
+  bool _isEditorInstalled(ToolDefinition editor) =>
+      ref.read(toolchainsProvider).infoFor(editor.id)?.isInstalled ?? false;
+
   Set<String> _defaultEditorExtensions(ToolDefinition editor) => {
-        for (final extension in editor.extensionsFor(_tool.id))
+        for (final extension in _editorExtensionOptions(editor))
           if (extension.defaultEnabled) extension.id,
       };
+
+  /// 编辑器已安装时不再提供语言包，避免重复安装与改写配置。
+  List<ToolExtension> _editorExtensionOptions(ToolDefinition editor) {
+    final installed = _isEditorInstalled(editor);
+    return [
+      for (final extension in editor.extensionsFor(_tool.id))
+        if (!(installed && _isLanguagePack(extension))) extension,
+    ];
+  }
 
   bool _editorInstalled(List<ToolchainInfo> infos, ToolDefinition editor) {
     for (final info in infos) {
@@ -179,6 +195,8 @@ class _InstallToolDialogState extends ConsumerState<InstallToolDialog> {
     final options = _tool.mirrorOptions;
     final fixedVersion = !_tool.supportsVersionInput;
     final infos = ref.watch(toolchainsProvider).sortedInfos;
+    final editorExtensions =
+        _editor == null ? const <ToolExtension>[] : _editorExtensionOptions(_editor!);
 
     return ContentDialog(
       title: Text('安装 ${_tool.name}'),
@@ -356,27 +374,29 @@ class _InstallToolDialogState extends ConsumerState<InstallToolDialog> {
                       style: TextStyle(fontSize: 12, color: Colors.orange),
                     ),
                   ],
-                  const SizedBox(height: 8),
-                  Text(
-                    '${_editor!.name} 扩展',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.resources.textFillColorSecondary,
+                  if (editorExtensions.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      '${_editor!.name} 扩展',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.resources.textFillColorSecondary,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  for (final extension in _editor!.extensionsFor(_tool.id))
-                    Checkbox(
-                      checked: _editorExtensions.contains(extension.id),
-                      onChanged: (value) => setState(() {
-                        if (value ?? false) {
-                          _editorExtensions.add(extension.id);
-                        } else {
-                          _editorExtensions.remove(extension.id);
-                        }
-                      }),
-                      content: Text(extension.name),
-                    ),
+                    const SizedBox(height: 4),
+                    for (final extension in editorExtensions)
+                      Checkbox(
+                        checked: _editorExtensions.contains(extension.id),
+                        onChanged: (value) => setState(() {
+                          if (value ?? false) {
+                            _editorExtensions.add(extension.id);
+                          } else {
+                            _editorExtensions.remove(extension.id);
+                          }
+                        }),
+                        content: Text(extension.name),
+                      ),
+                  ],
                 ],
               ],
               if (_tool.addons.isNotEmpty) ...[
