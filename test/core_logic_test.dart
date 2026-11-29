@@ -121,7 +121,8 @@ steps:
       isEmpty,
       reason: ToolRegistry.issues.map((issue) => issue.toString()).join('\n'),
     );
-    expect(ToolRegistry.tools.length, 21);
+    expect(ToolRegistry.tools.length, 22);
+    expect(ToolRegistry.byId('rbenv'), isNotNull);
     expect(ToolRegistry.byId('godot'), isNotNull);
     expect(ToolRegistry.byId('flutter'), isNotNull);
     expect(ToolRegistry.byId('node'), isNotNull);
@@ -133,6 +134,14 @@ steps:
     expect(ToolRegistry.byId('eclipse'), isNotNull);
     expect(ToolRegistry.byId('trae-cn'), isNotNull);
     expect(ToolRegistry.byId('dev-cpp'), isNotNull);
+  });
+
+  test('rbenv 通过安装脚本安装并提供自定义卸载', () {
+    final rbenv = ToolRegistry.byId('rbenv')!;
+    expect(rbenv.installFor(InstallScope.user)?.mode, InstallMode.installer);
+    expect(rbenv.supportsVersionInput, isFalse);
+    expect(rbenv.uninstall?.script, isNotEmpty);
+    expect(rbenv.uninstall?.envKeys, contains('RBENV_ROOT'));
   });
 
   test('Godot 提供导出模板附加项', () {

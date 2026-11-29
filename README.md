@@ -1,3 +1,254 @@
-# dtchelper
+# dtcHelper
 
-A new Flutter project.
+Windows 桌面端的开发者工具链助手：检测本机环境，安装与升级语言 SDK、开发环境、编辑器和命令行工具，并通过 YAML 配置扩展新工具与自定义流程。
+
+基于 Flutter + Fluent UI 构建，安装、下载、命令执行统一在后台任务队列中完成，不阻塞界面。
+
+## 功能
+
+- **工具链检测**：扫描受管安装目录、常见安装路径与 PATH，读取版本并区分「已安装 / 可升级 / 未安装」。
+- **安装与升级**：支持用户级（免管理员）与系统级（UAC 提权）两种范围，可指定历史版本；同一工具只保留一个版本。
+- **后台任务**：下载（含进度显示与系统代理识别）、解压、执行命令均在任务队列中运行，可实时查看日志，支持取消。
+- **多下载源**：每个工具内置 npmmirror、清华 TUNA、阿里云、goproxy.cn 等镜像，安装时可切换或填写自定义镜像；可为工具写入镜像环境变量（如 `NPM_CONFIG_REGISTRY`）。
+- **YAML 工具配置**：内置 22 个工具链配置，支持在用户目录放置自定义 YAML 覆盖或新增工具，加载时做结构校验。
+- **自定义流程**：导入 YAML 流程文件并执行下载、解压、命令、PATH、环境变量等步骤，流程同样做 Schema 校验。
+- **扩展与附加组件**：安装编辑器时可一并安装语言扩展（如 VS Code 中文语言包并静默设置 `locale`），安装 Godot 时可附带导出模板。
+- **卸载**：仅对「本应用安装过」的工具提供卸载入口，按安装方式清理目录、PATH、环境变量或注册表卸载项。
+- **桌面快捷方式**：桌面程序安装后可选择创建快捷方式。
+
+## 内置工具链
+
+| 类别 | 工具 |
+| --- | --- |
+| 开发环境 | Node.js、Flutter、Godot、Dev-C++ |
+| 语言 SDK | Python、JDK、Go、Rust、MinGW-w64、rbenv、PHP、.NET SDK、Dart |
+| 编辑器 | Visual Studio Code、Cursor、Sublime Text、IntelliJ IDEA、PyCharm、Zed、Neovim、Eclipse、TRAE CN |
+
+安装方式按工具配置为以下四类：
+
+| 模式 | 说明 |
+| --- | --- |
+| `portable` | 解压官方压缩包到受管目录，通过 `current` 目录联接与 PATH 暴露命令 |
+| `portable-system` | 解压到系统目录（需 UAC），同样维护 `current` 联接 |
+| `installer` | 运行官方安装包静默安装（MSI 使用 `msiexec /qn`） |
+| `manager` | 交由工具自身管理器处理（当前支持 rustup） |
+
+## 界面
+
+- **首页**：只展示本应用安装过的工具链，显示状态、版本、路径，支持升级、重装、打开目录、卸载。
+- **工具链安装**：展示全部内置与自定义工具，页面下方可展开「自定义流程」区域，导入、运行、删除流程。
+- **设置**：默认安装范围、镜像环境变量、工具链配置重载、下载缓存清理、本地目录入口。
+- **底部任务栏**：显示任务队列与实时日志。
+
+## 环境要求
+
+- Windows 10 / 11（x64）
+- Flutter SDK，Dart `3.14.0`
+- Visual Studio 2022（含「使用 C++ 的桌面开发」工作负载，用于构建 Windows 应用）
+
+当前仅支持 Windows 平台。
+
+## 快速开始
+
+```powershell
+# 安装依赖
+flutter pub get
+
+# 调试运行
+flutter run -d windows
+
+# 发布构建
+flutter build windows --release
+```
+
+发布产物：`build\windows\x64\runner\Release\dtchelper.exe`。
+
+## 测试与校验
+
+```powershell
+# 单元测试与冒烟测试（串行执行，避免并发占用）
+flutter test --concurrency=1
+
+# 离线校验全部工具链 YAML：解析、版本列表、主程序 / 附加组件 / 链接可达性
+dart run tool/verify_configs.dart
+```
+
+测试文件：
+
+- `test/core_logic_test.dart`：版本比较、配置解析、模板渲染等核心逻辑。
+- `test/detection_smoke_test.dart`：工具检测冒烟测试。
+- `test/flow_engine_test.dart`：流程解析、校验与执行。
+- `test/ui_smoke_test.dart`：主要页面构建冒烟测试。
+
+## 数据目录
+
+| 路径 | 用途 |
+| --- | --- |
+| `%APPDATA%\dtcHelper\settings.json` | 设置、安装记录（`installs`） |
+| `%APPDATA%\dtcHelper\flows\` | 自定义流程 YAML |
+| `%APPDATA%\dtcHelper\toolchains\` | 用户自定义 / 覆盖的工具链 YAML |
+| `%APPDATA%\dtcHelper\downloads\` | 下载缓存 |
+| `%APPDATA%\dtcHelper\logs\` | 日志 |
+| `%LOCALAPPDATA%\dtcHelper\toolchains\<toolId>\<version>` | 用户级受管安装的版本目录 |
+| `%LOCALAPPDATA%\dtcHelper\toolchains\<toolId>\current` | 指向当前版本的目录联接，`current.txt` 记录版本号 |
+| `%LOCALAPPDATA%\dtcHelper\temp\` | 临时文件 |
+
+## 项目结构
+
+```
+lib/
+├── main.dart                     # 启动入口：加载配置、数据目录、首次检测
+├── app.dart                      # 应用根组件
+├── core/
+│   ├── models/                   # 工具定义、配置模型、镜像、检测结果
+│   ├── registry/                 # 工具链注册表与 YAML 解析（内置 + 用户覆盖）
+│   ├── detection/                # 工具定位与版本探测
+│   ├── installer/                # 安装编排、版本解析、卸载、快捷方式、扩展、附加组件
+│   ├── tasks/                    # 后台任务模型与上下文
+│   ├── flow/                     # 自定义流程解析、校验与执行引擎
+│   └── system/                   # 下载、解压、环境变量、PATH、提权、进程等系统能力
+├── providers/                    # Riverpod 状态：工具链、任务队列、设置、流程
+└── ui/
+    ├── pages/                    # 首页、工具链安装、设置
+    └── widgets/                  # 工具卡片、安装对话框、任务中心、流程区域
+assets/toolchains/                # 内置工具链 YAML
+tool/verify_configs.dart          # 配置离线校验脚本
+test/                             # 单元测试与冒烟测试
+```
+
+## 工具链 YAML 配置
+
+内置配置位于 `assets/toolchains/`。要新增或覆盖工具，把同结构 YAML 放入 `%APPDATA%\dtcHelper\toolchains\`，然后在「设置 → 工具链配置 → 重新加载配置」生效。同 `id` 的用户配置会覆盖内置配置。
+
+一个最小示例（节选）：
+
+```yaml
+schema: 1
+id: node
+order: 10
+name: Node.js
+description: JavaScript 运行时，附带 npm 包管理器
+category: devEnvironment   # devEnvironment / languageSdk / editor
+icon: https://svgl.app/library/nodejs.svg
+homepage: https://nodejs.org/
+
+detect:
+  executable: node.exe
+  versionArgs: ["--version"]
+  versionRegex: 'v?(\d+\.\d+\.\d+)'
+  knownPaths:
+    - '%ProgramFiles%\nodejs\node.exe'
+  managedBin: ''
+
+version:
+  fallback: '26.13.1'
+  list:                    # 可安装的历史版本列表
+    - type: json
+      urls: ['{{mirror}}/index.json']
+      root: list
+      filters:
+        - path: version
+          matches: '^v\d+\.\d+\.\d+$'
+      output: version
+      stripPrefix: v
+  sources:                 # 推荐 / 最新版本
+    - type: json
+      urls: ['{{mirror}}/index.json']
+      root: list
+      filters:
+        - path: lts
+          notEquals: false
+      output: version
+      stripPrefix: v
+      order: max
+
+artifacts:
+  user:
+    fileName: 'node-v{{version}}-win-x64.zip'
+    url: '{{mirror}}/v{{version}}/{{fileName}}'
+  system:
+    fileName: 'node-v{{version}}-x64.msi'
+    url: '{{mirror}}/v{{version}}/{{fileName}}'
+
+install:
+  user:
+    mode: portable
+  system:
+    mode: installer
+    executable: msiexec
+    args: ['/i', '{{installer}}', '/qn', '/norestart', 'ADDLOCAL=ALL']
+
+uninstall:
+  displayName: 'Node.js'
+
+mirrorEnv:
+  NPM_CONFIG_REGISTRY: 'https://registry.npmmirror.com'
+
+mirrors:
+  - id: npmmirror
+    name: 'npmmirror 淘宝源'
+    baseUrl: 'https://npmmirror.com/mirrors/node'
+  - id: official
+    name: '官方源'
+    baseUrl: 'https://nodejs.org/dist'
+
+defaultMirror: npmmirror
+```
+
+### 配置要点
+
+- **版本来源**支持 `json`、`listing`（HTML / JSON / XML 前缀匹配）、`textRegex`、`githubRelease`、`jsonIndex`、`constant`；可通过 `filters`、`stripPrefix` / `stripSuffix`、`order`（`max` / `min` / `first`）处理。
+- **模板变量**：`{{version}}`、`{{mirror}}`、`{{fileName}}`、`{{installer}}`、`{{toolchain}}`；顶层 `variables` 可自定义变量，另内置 `{{os}}` / `{{arch}}`。
+- **通配符**：`detect.executable`、`knownPaths`、`shortcut.target` 支持 `*`（如 Godot 的 `Godot_v*_win64.exe`）。
+- **扩展**（`extensions`）：声明 id、展示名、是否默认勾选、适用的语言工具链 `languages` 以及生效后写入的 `locale` / `localeFile`。
+- **附加组件**（`addons`）：声明名称、下载地址、目标目录，可在安装时勾选一并安装（如 Godot 导出模板）。
+- **镜像**：`mirrors` 可写成列表或 `id: {...}` 映射；仅配置单一官方源时不显示下载源选择。
+- **卸载**：`uninstall` 支持 `displayName`（注册表匹配）、`args`、`script`（自定义 PowerShell）与 `envKeys`。
+- 支持标量代替单元素列表（如 `versionArgs: "--version"`、`urls:` 单条地址）。
+
+## 自定义流程 YAML
+
+流程文件放在 `%APPDATA%\dtcHelper\flows\`，或在「工具链安装 → 自定义流程」中导入。文件必须包含 `schema: 1`，加载时校验结构、步骤类型、必填字段与变量引用。
+
+```yaml
+schema: 1
+name: npm 镜像配置（示例）
+description: 将 NPM_CONFIG_REGISTRY 指向 npmmirror，并验证 npm 当前源。
+variables:
+  npmRegistry: https://registry.npmmirror.com
+steps:
+  - name: 写入镜像环境变量
+    type: env
+    key: NPM_CONFIG_REGISTRY
+    value: ${npmRegistry}
+    scope: user
+  - name: 验证 npm 源
+    type: run
+    command: npm
+    args: [config, get, registry]
+    allowFailure: true
+```
+
+### 步骤类型
+
+| type | 必填字段 | 可选字段 |
+| --- | --- | --- |
+| `download` | `url`、`dest` | — |
+| `extract` | `archive`、`dest` | — |
+| `run` | `command` | `args`、`cwd`、`timeout`（秒）、`allowFailure` |
+| `path` | `action`（add/remove）、`path` | `scope`（user/system） |
+| `env` | `key` | `value`（省略表示删除）、`scope` |
+| `mkdir` | `path` | — |
+| `copy` | `from`、`to` | — |
+| `delete` | `path` | — |
+
+### 内置变量
+
+`APPDATA`、`LOCALAPPDATA`、`USERPROFILE`、`TEMP`、`APP_ROOT`、`TOOLCHAINS`、`DOWNLOADS`、`FLOWS`；使用 `${变量名}` 引用，可在 `variables` 中定义自定义变量并嵌套引用。
+
+## 说明与限制
+
+- 用户级安装无需管理员权限；系统级安装会弹出 UAC 提权窗口。请只在可信环境使用。
+- 发布版可执行文件未签名，首次运行可能触发 SmartScreen 提示。
+- 版本探测需要执行工具自身的 `--version` 等命令，个别工具（如部分 Electron / JVM 编辑器）首次探测可能稍慢；可在配置中关闭 `detect` 版本探测。
+- 下载缓存默认保留，可在设置页查看占用并手动清理，或开启「任务结束后自动清除缓存」。

@@ -27,7 +27,7 @@ void main() {
       isEmpty,
       reason: loadResult.issues.map((issue) => issue.toString()).join('\n'),
     );
-    expect(loadResult.toolCount, 21);
+    expect(loadResult.toolCount, 22);
 
     // 模拟检测结果：前两个工具由本应用安装过，其余未安装。
     final installs = <String, InstallRecord>{};

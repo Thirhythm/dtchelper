@@ -145,13 +145,24 @@ enum InstallMode { portable, portableSystem, installer, manager }
 
 /// 安装器类工具的卸载配置。
 class UninstallSpec {
-  const UninstallSpec({this.displayName, this.args = const []});
+  const UninstallSpec({
+    this.displayName,
+    this.args = const [],
+    this.script,
+    this.envKeys = const [],
+  });
 
   /// 注册表 DisplayName 前缀匹配（用于定位卸载项）。
   final String? displayName;
 
   /// 注册表未提供安静卸载命令时追加的参数。
   final List<String> args;
+
+  /// 自定义卸载脚本（PowerShell）；声明后不再查找注册表卸载项。
+  final String? script;
+
+  /// 卸载时需要删除的用户环境变量。
+  final List<String> envKeys;
 }
 
 /// 安装完成后可选安装的编辑器扩展。

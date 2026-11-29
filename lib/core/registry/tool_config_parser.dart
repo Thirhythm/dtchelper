@@ -479,6 +479,8 @@ class ToolConfigParser {
     return UninstallSpec(
       displayName: YamlValue.text(map['displayName']),
       args: YamlValue.stringList(map['args']),
+      script: YamlValue.text(map['script']),
+      envKeys: YamlValue.stringList(map['envKeys']),
     );
   }
 

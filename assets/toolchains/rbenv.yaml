@@ -1,0 +1,84 @@
+schema: 1
+id: rbenv
+order: 55
+name: rbenv
+description: Ruby 多版本管理器（rbenv for Windows）
+category: languageSdk
+icon: https://svgl.app/library/ruby.svg
+homepage: https://github.com/RubyMetric/rbenv-for-windows
+
+detect:
+  executable: rbenv.bat
+  versionArgs: ["--version"]
+  skipVersion: true
+  knownPaths:
+    - '%RBENV_ROOT%\rbenv\bin\rbenv.bat'
+  managedBin: 'rbenv\bin'
+
+version:
+  fallback: latest
+  sources:
+    - type: constant
+      value: latest
+
+allowVersionInput: false
+
+artifacts:
+  user:
+    fileName: 'rbenv-install.ps1'
+    url: '{{mirror}}/raw/main/tool/install.ps1'
+
+install:
+  user:
+    mode: installer
+    executable: powershell
+    args:
+      - '-NoProfile'
+      - '-ExecutionPolicy'
+      - 'Bypass'
+      - '-Command'
+      - >-
+        $root = Join-Path $env:LOCALAPPDATA 'dtcHelper\toolchains\rbenv\current';
+        $env:RBENV_ROOT = $root;
+        $env:RBENV_USE_MIRROR = 'CN';
+        $ErrorActionPreference = 'Stop';
+        $step = 'install';
+        if (Test-Path -LiteralPath (Join-Path $root 'rbenv')) { $step = 'update' };
+        & '{{installer}}' $step 'cn';
+        New-Item -ItemType Directory -Force -Path (Join-Path $root 'shims') | Out-Null;
+        if (-not (Test-Path -LiteralPath (Join-Path $root 'rbenv\bin\rbenv.bat'))) { exit 1 };
+        [Environment]::SetEnvironmentVariable('RBENV_ROOT', $root, 'User');
+        [Environment]::SetEnvironmentVariable('RBENV_USE_MIRROR', 'CN', 'User');
+        $share = Join-Path $root 'rbenv\share';
+        $lib = [Environment]::GetEnvironmentVariable('RUBYLIB', 'User');
+        if (-not $lib) { $lib = '' };
+        if ($lib -notlike ('*' + $share + '*')) { if ($lib) { $lib = $share + ';' + $lib } else { $lib = $share } };
+        [Environment]::SetEnvironmentVariable('RUBYLIB', $lib, 'User');
+        $dirs = @((Join-Path $root 'rbenv\bin'), (Join-Path $root 'shims'));
+        $entries = @([Environment]::GetEnvironmentVariable('Path', 'User') -split ';' | Where-Object { $_ -and $_.Trim() -ne '' });
+        $entries = @($entries | Where-Object { $item = $_.TrimEnd('\'); -not ($dirs | Where-Object { $item -ieq $_.TrimEnd('\') }) });
+        [Environment]::SetEnvironmentVariable('Path', ((@($dirs) + $entries) -join ';'), 'User')
+
+uninstall:
+  script: >-
+    $root = '{{toolDir}}';
+    if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Recurse -Force };
+    $share = '{{installDir}}\rbenv\share';
+    $lib = [Environment]::GetEnvironmentVariable('RUBYLIB', 'User');
+    if ($lib) { $items = @($lib -split ';' | Where-Object { $_ -and $_.Trim() -ne '' -and -not $_.Trim().ToLower().StartsWith($share.ToLower()) }); if ($items.Count -gt 0) { [Environment]::SetEnvironmentVariable('RUBYLIB', ($items -join ';'), 'User') } else { [Environment]::SetEnvironmentVariable('RUBYLIB', $null, 'User') } }
+  envKeys:
+    - RBENV_ROOT
+    - RBENV_USE_MIRROR
+
+warnings:
+  - 需要本机已安装 Git（rbenv 的安装与更新依赖 git clone/pull）与 curl。
+  - 安装成功后已写入用户环境变量 RBENV_ROOT、RUBYLIB 与 PATH，需新开终端生效。
+  - 仅安装 rbenv 本体；Ruby 版本请在终端执行 rbenv install <版本> 安装（还需 7zip 与 MSYS2 DevKit）。
+
+mirrors:
+  - id: gitee
+    name: 'Gitee 镜像（CN）'
+    baseUrl: 'https://gitee.com/RubyMetric/rbenv-for-windows'
+    note: '官方推荐的大陆镜像安装脚本与源'
+
+defaultMirror: gitee

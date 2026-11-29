@@ -74,7 +74,11 @@ class UninstallService {
         await _removePortableSystem(tool, action, context);
         break;
       case InstallMode.installer:
-        await _runRegisteredUninstaller(request, action, context);
+        if ((tool.uninstall?.script ?? '').trim().isNotEmpty) {
+          await _runCustomUninstall(request, context);
+        } else {
+          await _runRegisteredUninstaller(request, action, context);
+        }
         break;
       case InstallMode.manager:
         await _removeManagedInstall(request, action, context);
@@ -156,6 +160,37 @@ $envLines''';
       throw Exception('系统级卸载失败，退出码 $code');
     }
     context.success('已删除 $root');
+  }
+
+  /// 执行 YAML 声明的自定义卸载脚本（适用于安装脚本安装、无注册表项的工具）。
+  Future<void> _runCustomUninstall(
+    UninstallRequest request,
+    TaskContext context,
+  ) async {
+    final tool = request.tool;
+    final spec = tool.uninstall;
+    if (spec == null || spec.script!.trim().isEmpty) return;
+
+    final variables = <String, String>{
+      ...tool.builtinVariables,
+      'toolDir': p.join(DataPaths.toolchainsDir, tool.id),
+      'installDir': DataPaths.toolCurrentDir(tool.id),
+    };
+    final script = renderTemplate(spec.script!, variables);
+
+    context.progress(0.3, '清理安装文件');
+    context.log('执行自定义卸载脚本');
+    final result = await ProcessRunner.powershell(
+      "\$ErrorActionPreference = 'Stop'\n$script",
+      timeout: const Duration(minutes: 10),
+    );
+    if (!result.ok) {
+      throw Exception(
+        '卸载脚本执行失败，退出码 ${result.exitCode}'
+        '${result.combined.isEmpty ? '' : '：${result.combined}'}',
+      );
+    }
+    context.success('已清理 ${tool.name} 安装文件');
   }
 
   Future<void> _runRegisteredUninstaller(
@@ -398,7 +433,11 @@ if (Test-Path -LiteralPath \$base) { Remove-Item -LiteralPath \$base -Recurse -F
           }
           break;
         case InstallMode.portableSystem:
+          break;
         case InstallMode.installer:
+          if ((tool.uninstall?.script ?? '').trim().isNotEmpty) {
+            prefixes.add(p.join(DataPaths.toolchainsDir, tool.id));
+          }
           break;
       }
     }
@@ -432,6 +471,15 @@ if (Test-Path -LiteralPath \$base) { Remove-Item -LiteralPath \$base -Recurse -F
       if (value == null || value.trim() != entry.value.trim()) continue;
       await environment.removeVariable(entry.key, InstallScope.user);
       context.log('已删除用户环境变量 ${entry.key}');
+    }
+
+    if (request.scope == InstallScope.user) {
+      for (final key in tool.uninstall?.envKeys ?? const <String>[]) {
+        final value = await environment.getVariable(key, InstallScope.user);
+        if (value == null) continue;
+        await environment.removeVariable(key, InstallScope.user);
+        context.log('已删除用户环境变量 $key');
+      }
     }
   }
 
