@@ -1,0 +1,66 @@
+schema: 1
+id: maven
+order: 18
+name: Apache Maven
+description: Java 项目构建与依赖管理工具
+category: devEnvironment
+homepage: https://maven.apache.org/
+
+requires: jdk
+
+detect:
+  executable: mvn.cmd
+  versionArgs: ["-version"]
+  versionRegex: 'Apache Maven (\d+\.\d+\.\d+)'
+  knownPaths:
+    - '%ProgramFiles%\apache-maven-*\bin\mvn.cmd'
+  managedBin: bin
+
+version:
+  fallback: '3.10.2'
+  list:
+    - type: listing
+      urls:
+        - '{{mirror}}/maven/maven-3/'
+      pattern: '(\d+\.\d+\.\d+)/?$'
+      downloadUrl: '{{mirror}}/maven/maven-3/{{version}}/binaries/apache-maven-{{version}}-bin.zip'
+    # 国内镜像通常只保留最新版本，追加 Apache 归档以提供完整历史版本。
+    - type: listing
+      urls:
+        - 'https://archive.apache.org/dist/maven/maven-3/'
+      pattern: '(\d+\.\d+\.\d+)/?$'
+      downloadUrl: 'https://archive.apache.org/dist/maven/maven-3/{{version}}/binaries/apache-maven-{{version}}-bin.zip'
+  sources:
+    - type: listing
+      urls:
+        - '{{mirror}}/maven/maven-3/'
+      pattern: '(\d+\.\d+\.\d+)/?$'
+      downloadUrl: '{{mirror}}/maven/maven-3/{{version}}/binaries/apache-maven-{{version}}-bin.zip'
+      order: max
+
+artifacts:
+  user:
+    fileName: 'apache-maven-{{version}}-bin.zip'
+    url: '{{mirror}}/maven/maven-3/{{version}}/binaries/{{fileName}}'
+
+install:
+  user:
+    mode: portable
+    env:
+      MAVEN_HOME: '{{installDir}}'
+
+warnings:
+  - 需要先安装 JDK，并设置 JAVA_HOME
+
+mirrors:
+  - id: aliyun
+    name: '阿里云镜像'
+    baseUrl: 'https://mirrors.aliyun.com/apache'
+  - id: tuna
+    name: '清华 TUNA'
+    baseUrl: 'https://mirrors.tuna.tsinghua.edu.cn/apache'
+  - id: official
+    name: 'Apache 归档'
+    baseUrl: 'https://archive.apache.org/dist'
+
+defaultMirror: aliyun

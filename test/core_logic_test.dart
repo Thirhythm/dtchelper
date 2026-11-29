@@ -121,7 +121,7 @@ steps:
       isEmpty,
       reason: ToolRegistry.issues.map((issue) => issue.toString()).join('\n'),
     );
-    expect(ToolRegistry.tools.length, 22);
+    expect(ToolRegistry.tools.length, 34);
     expect(ToolRegistry.byId('rbenv'), isNotNull);
     expect(ToolRegistry.byId('godot'), isNotNull);
     expect(ToolRegistry.byId('flutter'), isNotNull);
@@ -150,6 +150,22 @@ steps:
     expect(godot.addons.map((addon) => addon.id), contains('export-templates'));
     expect(godot.addons.first.defaultEnabled, isTrue);
     expect(godot.addons.first.target, contains('export_templates'));
+  });
+
+  test('开发环境声明可一并安装的运行依赖', () {
+    expect(ToolRegistry.byId('maven')!.requires, contains('jdk'));
+    expect(ToolRegistry.byId('gradle')!.requires, contains('jdk'));
+    expect(ToolRegistry.byId('spring-boot')!.requires, contains('jdk'));
+    expect(ToolRegistry.byId('electron')!.requires, contains('node'));
+    expect(
+      ToolRegistry.byId('tauri')!.requires,
+      containsAll(<String>['node', 'rust']),
+    );
+    for (final tool in ToolRegistry.tools) {
+      for (final id in tool.requires) {
+        expect(ToolRegistry.byId(id), isNotNull, reason: '${tool.id} -> $id');
+      }
+    }
   });
 
   test('Flutter 仅支持用户级安装', () {

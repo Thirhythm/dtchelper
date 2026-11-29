@@ -5,6 +5,7 @@ import '../../core/installer/version_resolver.dart';
 import '../../core/models/mirror.dart';
 import '../../core/models/tool_definition.dart';
 import '../../core/models/toolchain_info.dart';
+import '../../core/registry/tool_registry.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/toolchains_provider.dart';
@@ -39,6 +40,9 @@ class _InstallToolDialogState extends ConsumerState<InstallToolDialog> {
   String? _versionError;
   int _versionRequest = 0;
 
+  /// 未安装的依赖工具，随主工具一并安装。
+  List<_DependencyOption> _dependencies = const [];
+
   ToolDefinition get _tool => widget.info.definition;
 
   @override
@@ -71,6 +75,25 @@ class _InstallToolDialogState extends ConsumerState<InstallToolDialog> {
     _editor = _defaultEditor();
     if (_editor != null) {
       _editorExtensions = _defaultEditorExtensions(_editor!);
+    }
+    final installed = <String>{
+      for (final info in ref.read(toolchainsProvider).sortedInfos)
+        if (info.isInstalled) info.definition.id,
+    };
+    _dependencies = [
+      for (final id in _tool.requires)
+        if (!installed.contains(id) && ToolRegistry.byId(id) != null)
+          _DependencyOption(ToolRegistry.byId(id)!)
+            ..extensions = {
+              for (final extension in ToolRegistry.byId(id)!.extensions)
+                if (extension.defaultEnabled) extension.id,
+            },
+    ];
+    for (final dependency in _dependencies) {
+      if (dependency.tool.supportsVersionInput) {
+        dependency.loading = true;
+        _loadDependencyVersions(dependency);
+      }
     }
     if (_tool.supportsVersionInput) {
       _loadingVersions = true;
@@ -180,6 +203,27 @@ class _InstallToolDialogState extends ConsumerState<InstallToolDialog> {
       _versionValue = '';
     });
     _loadVersions();
+  }
+
+  Future<void> _loadDependencyVersions(_DependencyOption dependency) async {
+    try {
+      final entries = await ref
+          .read(versionResolverProvider)
+          .listVersions(dependency.tool, dependency.tool.defaultMirror);
+      if (!mounted) return;
+      setState(() {
+        dependency.versions = entries;
+        dependency.loading = false;
+        dependency.error = null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        dependency.versions = const [];
+        dependency.loading = false;
+        dependency.error = '无法获取版本列表';
+      });
+    }
   }
 
   VersionEntry? _findVersion(String text) {
@@ -342,6 +386,111 @@ class _InstallToolDialogState extends ConsumerState<InstallToolDialog> {
                   ),
                 ],
               ],
+              if (_dependencies.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                const Text('依赖'),
+                const SizedBox(height: 6),
+                for (final dependency in _dependencies) ...[
+                  Checkbox(
+                    checked: dependency.enabled,
+                    onChanged: (value) =>
+                        setState(() => dependency.enabled = value ?? false),
+                    content: Text('同时安装 ${dependency.tool.name}'),
+                  ),
+                  if (dependency.enabled) ...[
+                    const SizedBox(height: 4),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 28),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Text(
+                                '${dependency.tool.name} 版本',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: theme.resources.textFillColorSecondary,
+                                ),
+                              ),
+                              if (dependency.loading) ...[
+                                const SizedBox(width: 8),
+                                const SizedBox(
+                                  width: 12,
+                                  height: 12,
+                                  child: ProgressRing(strokeWidth: 1.5),
+                                ),
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          if (dependency.tool.supportsVersionInput)
+                            ComboBox<String>(
+                              value: dependency.version,
+                              isExpanded: true,
+                              items: [
+                                const ComboBoxItem<String>(
+                                  value: '',
+                                  child: Text('最新版本'),
+                                ),
+                                for (final entry in dependency.versions)
+                                  ComboBoxItem<String>(
+                                    value: entry.version,
+                                    child: Text(entry.version),
+                                  ),
+                              ],
+                              onChanged: (value) {
+                                if (value == null) return;
+                                setState(() => dependency.version = value);
+                              },
+                            )
+                          else
+                            Text(
+                              '最新稳定版',
+                              style: TextStyle(
+                                color: theme.resources.textFillColorSecondary,
+                              ),
+                            ),
+                          if (dependency.error != null) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              dependency.error!,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Colors.orange,
+                              ),
+                            ),
+                          ],
+                          if (dependency.tool.extensions.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              '${dependency.tool.name} 扩展',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: theme.resources.textFillColorSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            for (final extension in dependency.tool.extensions)
+                              Checkbox(
+                                checked:
+                                    dependency.extensions.contains(extension.id),
+                                onChanged: (value) => setState(() {
+                                  if (value ?? false) {
+                                    dependency.extensions.add(extension.id);
+                                  } else {
+                                    dependency.extensions.remove(extension.id);
+                                  }
+                                }),
+                                content: Text(extension.name),
+                              ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ],
               if (_editorCandidates.isNotEmpty) ...[
                 const SizedBox(height: 16),
                 const Text('编辑器'),
@@ -494,6 +643,22 @@ class _InstallToolDialogState extends ConsumerState<InstallToolDialog> {
     final editor = _editor;
     final editorExtensions = _editorExtensions.toList();
 
+    // 先入队依赖，保证主工具安装时依赖已就绪（任务队列按顺序执行）。
+    for (final dependency in _dependencies) {
+      if (!dependency.enabled) continue;
+      final scopes = dependency.tool.installScopes;
+      final scope =
+          scopes.isEmpty || scopes.contains(_scope) ? _scope : scopes.first;
+      ref.read(toolchainsProvider.notifier).install(
+            tool: dependency.tool,
+            scope: scope,
+            mirror: dependency.tool.defaultMirror,
+            version: dependency.version.isEmpty ? null : dependency.version,
+            downloadUrl: dependency.selectedVersion?.downloadUrl,
+            extensions: dependency.extensions.toList(),
+          );
+    }
+
     if (editor != null &&
         !(ref.read(toolchainsProvider).infoFor(editor.id)?.isInstalled ??
             false)) {
@@ -522,5 +687,25 @@ class _InstallToolDialogState extends ConsumerState<InstallToolDialog> {
         );
 
     navigator.pop();
+  }
+}
+
+/// 安装对话框中可一并安装的依赖工具及其版本、扩展选择。
+class _DependencyOption {
+  _DependencyOption(this.tool);
+
+  final ToolDefinition tool;
+  bool enabled = true;
+  String version = '';
+  List<VersionEntry> versions = const [];
+  bool loading = false;
+  String? error;
+  Set<String> extensions = {};
+
+  VersionEntry? get selectedVersion {
+    for (final entry in versions) {
+      if (entry.version == version) return entry;
+    }
+    return null;
   }
 }

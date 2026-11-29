@@ -92,6 +92,14 @@ class InstallService {
     context.log('开始安装 ${tool.name}（${scope.label}）');
     context.progress(0, '解析版本');
 
+    final action = tool.installFor(scope);
+    if (action == null) {
+      throw Exception('${tool.name} 未配置${scope.label}安装方式');
+    }
+    // npm 全局安装没有独立安装包，直接跳过下载阶段。
+    final packageInstall =
+        action.mode == InstallMode.manager && action.manager == 'npm';
+
     String version;
     String? resolvedUrl = request.downloadUrl;
     final requested = request.version?.trim();
@@ -109,62 +117,62 @@ class InstallService {
       }
     }
 
-    _Artifact artifact;
-    if (resolvedUrl != null) {
-      artifact = _artifactFromUrl(resolvedUrl);
+    File? destination;
+    if (packageInstall) {
+      context.log('使用 npm 全局安装，跳过下载');
     } else {
-      try {
-        artifact = _buildArtifact(tool, scope, request.mirror, version);
-      } catch (_) {
-        // 无下载地址模板的工具（如 MinGW）从版本目录中取精确地址。
-        resolvedUrl = await _lookupDownloadUrl(tool, request.mirror, version);
-        if (resolvedUrl == null) rethrow;
+      _Artifact artifact;
+      if (resolvedUrl != null) {
         artifact = _artifactFromUrl(resolvedUrl);
-      }
-    }
-    context.log('下载地址：${artifact.url}');
-    context.log('镜像源：${request.mirror.name}');
-
-    final destination = File(p.join(DataPaths.downloadsDir, artifact.fileName));
-    context.progress(0.02, '下载 ${artifact.fileName}');
-    await downloads.download(
-      artifact.url,
-      destination,
-      isCanceled: () => context.isCanceled,
-      onProgress: (received, total) {
-        if (total != null && total > 0) {
-          context.progress(
-            0.05 + 0.7 * (received / total),
-            '下载中 ${formatBytes(received)} / ${formatBytes(total)}',
-          );
-        } else {
-          context.progress(null, '下载中 ${formatBytes(received)}');
+      } else {
+        try {
+          artifact = _buildArtifact(tool, scope, request.mirror, version);
+        } catch (_) {
+          // 无下载地址模板的工具（如 MinGW）从版本目录中取精确地址。
+          resolvedUrl = await _lookupDownloadUrl(tool, request.mirror, version);
+          if (resolvedUrl == null) rethrow;
+          artifact = _artifactFromUrl(resolvedUrl);
         }
-      },
-    );
-    context.success('下载完成：${destination.path}');
-    context.checkCanceled();
+      }
+      context.log('下载地址：${artifact.url}');
+      context.log('镜像源：${request.mirror.name}');
 
-    final action = tool.installFor(scope);
-    if (action == null) {
-      throw Exception('${tool.name} 未配置${scope.label}安装方式');
+      destination = File(p.join(DataPaths.downloadsDir, artifact.fileName));
+      context.progress(0.02, '下载 ${artifact.fileName}');
+      await downloads.download(
+        artifact.url,
+        destination,
+        isCanceled: () => context.isCanceled,
+        onProgress: (received, total) {
+          if (total != null && total > 0) {
+            context.progress(
+              0.05 + 0.7 * (received / total),
+              '下载中 ${formatBytes(received)} / ${formatBytes(total)}',
+            );
+          } else {
+            context.progress(null, '下载中 ${formatBytes(received)}');
+          }
+        },
+      );
+      context.success('下载完成：${destination.path}');
+      context.checkCanceled();
     }
 
     switch (action.mode) {
       case InstallMode.portable:
-        await _installPortable(request, version, destination, action, context);
+        await _installPortable(request, version, destination!, action, context);
         break;
       case InstallMode.portableSystem:
         await _installPortableSystem(
           request,
           version,
-          destination,
+          destination!,
           action,
           context,
         );
         break;
       case InstallMode.installer:
-        await _runInstaller(request, version, destination, action, context);
+        await _runInstaller(request, version, destination!, action, context);
         break;
       case InstallMode.manager:
         await _installWithManager(
@@ -593,22 +601,18 @@ $extra
   Future<void> _installWithManager(
     InstallRequest request,
     String version,
-    File installer,
+    File? installer,
     InstallActionConfig action,
     TaskContext context,
   ) async {
     final manager = action.manager;
-    if (manager != 'rustup') {
-      throw Exception('不支持的安装管理器：${manager ?? '未指定'}');
-    }
-
     final tool = request.tool;
     final variables = _installVariables(
       tool,
       request.mirror,
       version,
       '',
-      installer: installer.path,
+      installer: installer?.path,
     );
     final args = [
       for (final arg in action.args) renderTemplate(arg, variables),
@@ -618,10 +622,22 @@ $extra
         entry.key: renderTemplate(entry.value, variables),
     };
 
+    if (manager == 'npm') {
+      await _installWithNpm(request, version, action, args, env, context);
+      return;
+    }
+    if (manager != 'rustup') {
+      throw Exception('不支持的安装管理器：${manager ?? '未指定'}');
+    }
+    final rustupInstaller = installer;
+    if (rustupInstaller == null) {
+      throw Exception('缺少 rustup 安装程序');
+    }
+
     if (request.scope == InstallScope.user) {
       context.progress(0.85, '下载 ${tool.name} 工具链');
       final result = await ProcessRunner.run(
-        installer.path,
+        rustupInstaller.path,
         args,
         environment: env,
         timeout: const Duration(minutes: 40),
@@ -666,7 +682,7 @@ $extra
 \$env:RUSTUP_DIST_SERVER = ${ProcessRunner.psQuote(env['RUSTUP_DIST_SERVER'] ?? '')}
 \$env:RUSTUP_UPDATE_ROOT = ${ProcessRunner.psQuote(env['RUSTUP_UPDATE_ROOT'] ?? '')}
 New-Item -ItemType Directory -Force -Path \$env:RUSTUP_HOME, \$env:CARGO_HOME | Out-Null
-\$p = Start-Process -FilePath ${ProcessRunner.psQuote(installer.path)} -ArgumentList @($argList) -Wait -PassThru -NoNewWindow
+\$p = Start-Process -FilePath ${ProcessRunner.psQuote(rustupInstaller.path)} -ArgumentList @($argList) -Wait -PassThru -NoNewWindow
 if (\$p.ExitCode -ne 0) { exit \$p.ExitCode }
 [Environment]::SetEnvironmentVariable('RUSTUP_HOME', \$env:RUSTUP_HOME, 'Machine')
 [Environment]::SetEnvironmentVariable('CARGO_HOME', \$env:CARGO_HOME, 'Machine')
@@ -698,6 +714,79 @@ if (\$p.ExitCode -ne 0) { exit \$p.ExitCode }
     }
 
     context.success('${tool.name} $version 安装完成');
+  }
+
+  /// 通过 npm 全局安装 CLI 类框架（Electron、Tauri CLI 等）。
+  Future<void> _installWithNpm(
+    InstallRequest request,
+    String version,
+    InstallActionConfig action,
+    List<String> args,
+    Map<String, String> env,
+    TaskContext context,
+  ) async {
+    final tool = request.tool;
+    final npm = _findNpm();
+    if (npm == null) {
+      throw Exception('未找到 npm，请先安装 Node.js（含 npm）');
+    }
+    final variables = _installVariables(tool, request.mirror, version, '');
+
+    context.progress(0.85, 'npm 全局安装 ${tool.name}');
+    context.log('执行：$npm ${args.join(' ')}');
+    final result = await ProcessRunner.run(
+      npm,
+      args,
+      environment: env.isEmpty ? null : env,
+      timeout: const Duration(minutes: 20),
+      runInShell: true,
+    );
+    if (!result.ok) {
+      throw Exception(
+        'npm 安装失败，退出码 ${result.exitCode}${result.combined.isEmpty ? '' : '：${result.combined}'}',
+      );
+    }
+
+    final pathTemplate = action.path;
+    if (pathTemplate != null && pathTemplate.isNotEmpty) {
+      final binDir = expandEnvironment(renderTemplate(pathTemplate, variables));
+      context.log('配置用户 PATH：$binDir');
+      await environment.addToPath([binDir], scope: InstallScope.user);
+      await _verify(
+        tool,
+        p.join(binDir, tool.executable),
+        binDir,
+        context,
+        extraEnvironment: env,
+      );
+    }
+    context.success('${tool.name} $version 安装完成');
+  }
+
+  /// 定位 npm.cmd：优先当前 PATH，其次本应用安装的 Node 与常见安装目录。
+  String? _findNpm() {
+    final pathValue =
+        Platform.environment['Path'] ?? Platform.environment['PATH'] ?? '';
+    final candidates = <String>[
+      for (final entry in PathUtils.splitPath(pathValue))
+        p.join(entry.replaceAll('"', ''), 'npm.cmd'),
+      p.join(DataPaths.toolCurrentDir('node'), 'npm.cmd'),
+      p.join(
+        _programFiles,
+        'dtcHelper',
+        'toolchains',
+        'node',
+        'current',
+        'npm.cmd',
+      ),
+      r'%ProgramFiles%\nodejs\npm.cmd',
+      r'%LOCALAPPDATA%\Programs\nodejs\npm.cmd',
+    ];
+    for (final candidate in candidates) {
+      final expanded = expandEnvironment(candidate);
+      if (File(expanded).existsSync()) return expanded;
+    }
+    return null;
   }
 
   static String _versionDirName(String version) {

@@ -62,7 +62,7 @@ class ToolConfigParser {
     final category = _category(categoryText);
     if (category == null) {
       errors.add(
-        'category 不受支持：$categoryText（可选 languageSdk/devEnvironment/editor）',
+        'category 不受支持：$categoryText（可选 languageSdk/devEnvironment/devTool/editor）',
       );
     }
 
@@ -102,6 +102,7 @@ class ToolConfigParser {
       map['variables'],
       onInvalid: (key) => errors.add('variables.$key 必须是字符串'),
     );
+    final requires = YamlValue.stringList(map['requires']);
 
     final mirrors = <MirrorOption>[];
     final mirrorEntries = <Object?>[];
@@ -168,6 +169,7 @@ class ToolConfigParser {
       shortcut: shortcut,
       supportsVersionInput: supportsVersionInput,
       variables: variables,
+      requires: requires,
       order: YamlValue.intValue(map['order']) ?? 0,
       sourcePath: source,
     );

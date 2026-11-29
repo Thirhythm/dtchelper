@@ -1,0 +1,75 @@
+schema: 1
+id: tauri
+order: 24
+name: Tauri
+description: 使用 Rust 与 Web 前端构建轻量桌面应用的框架
+category: devEnvironment
+icon: https://svgl.app/library/tauri.svg
+homepage: https://tauri.app/
+
+requires:
+  - node
+  - rust
+
+detect:
+  executable: tauri.cmd
+  versionArgs: ["--version"]
+  versionRegex: '(\d+\.\d+\.\d+)'
+  knownPaths:
+    - '%APPDATA%\npm\tauri.cmd'
+  managedBin: ''
+
+version:
+  fallback: '2.13.0'
+  list:
+    - type: json
+      urls:
+        - '{{mirror}}/@tauri-apps/cli'
+      root: versions
+      filters:
+        - path: version
+          matches: '^\d+\.\d+\.\d+$'
+      output: version
+  sources:
+    - type: json
+      urls:
+        - '{{mirror}}/@tauri-apps/cli/latest'
+      output: version
+
+install:
+  user:
+    mode: manager
+    manager: npm
+    args: ['install', '-g', '@tauri-apps/cli@{{version}}', '--registry={{mirror}}']
+    path: '%APPDATA%\npm'
+
+uninstall:
+  script: |
+    $npm = Get-Command npm.cmd -ErrorAction SilentlyContinue
+    if (-not $npm) {
+      $candidates = @(
+        (Join-Path $env:APPDATA 'dtcHelper\toolchains\node\current\npm.cmd'),
+        (Join-Path $env:ProgramFiles 'dtcHelper\toolchains\node\current\npm.cmd'),
+        (Join-Path $env:ProgramFiles 'nodejs\npm.cmd'),
+        (Join-Path $env:LOCALAPPDATA 'Programs\nodejs\npm.cmd')
+      )
+      foreach ($candidate in $candidates) {
+        if (Test-Path -LiteralPath $candidate) { $npm = Get-Item -LiteralPath $candidate; break }
+      }
+    }
+    if (-not $npm) { throw '未找到 npm，请先安装 Node.js' }
+    & $npm.Source uninstall -g '@tauri-apps/cli'
+
+warnings:
+  - 需要先安装 Node.js（含 npm），通过 npm 全局安装
+  - 构建应用还需要 Rust 与 WebView2
+
+mirrors:
+  - id: npmmirror
+    name: 'npmmirror 淘宝源'
+    baseUrl: 'https://registry.npmmirror.com'
+  - id: official
+    name: 'npm 官方源'
+    baseUrl: 'https://registry.npmjs.org'
+
+defaultMirror: npmmirror

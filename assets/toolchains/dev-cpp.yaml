@@ -1,9 +1,9 @@
 schema: 1
 id: dev-cpp
-order: 16
+order: 109
 name: Dev-C++
 description: 轻量级 C/C++ IDE，内置 TDM-GCC
-category: devEnvironment
+category: editor
 homepage: https://github.com/Embarcadero/Dev-Cpp
 
 detect:

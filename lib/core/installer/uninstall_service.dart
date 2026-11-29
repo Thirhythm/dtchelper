@@ -81,7 +81,14 @@ class UninstallService {
         }
         break;
       case InstallMode.manager:
-        await _removeManagedInstall(request, action, context);
+        if (action.manager == 'npm') {
+          if ((tool.uninstall?.script ?? '').trim().isEmpty) {
+            throw Exception('${tool.name} 未配置 npm 卸载脚本');
+          }
+          await _runCustomUninstall(request, context);
+        } else {
+          await _removeManagedInstall(request, action, context);
+        }
         break;
     }
 
@@ -428,7 +435,10 @@ if (Test-Path -LiteralPath \$base) { Remove-Item -LiteralPath \$base -Recurse -F
           prefixes.add(p.join(DataPaths.toolchainsDir, tool.id));
           break;
         case InstallMode.manager:
-          if (action.path != null && action.path!.isNotEmpty) {
+          // npm 全局目录为多个 CLI 共用，卸载时保留 PATH 条目。
+          if (action.manager != 'npm' &&
+              action.path != null &&
+              action.path!.isNotEmpty) {
             prefixes.add(expandEnvironment(action.path!));
           }
           break;

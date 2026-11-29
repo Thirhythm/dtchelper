@@ -1,0 +1,66 @@
+schema: 1
+id: cmake
+order: 6
+name: CMake
+description: 跨平台构建工具，生成编译工程与构建脚本
+category: devTool
+icon: https://cdn.simpleicons.org/cmake
+homepage: https://cmake.org/
+
+detect:
+  executable: cmake.exe
+  versionArgs: ["--version"]
+  versionRegex: 'cmake version (\d+\.\d+\.\d+)'
+  knownPaths:
+    - '%ProgramFiles%\CMake\bin\cmake.exe'
+    - '%LOCALAPPDATA%\Programs\CMake\bin\cmake.exe'
+  managedBin: bin
+
+version:
+  fallback: '4.5.1'
+  list:
+    - type: json
+      urls:
+        - 'https://api.github.com/repos/Kitware/CMake/releases?per_page=100'
+      root: list
+      filters:
+        - path: draft
+          equals: false
+        - path: prerelease
+          equals: false
+        - path: tag_name
+          matches: '^v\d+\.\d+\.\d+$'
+      output: tag_name
+      stripPrefix: v
+  sources:
+    - type: json
+      urls:
+        - 'https://api.github.com/repos/Kitware/CMake/releases/latest'
+      output: tag_name
+      stripPrefix: v
+
+artifacts:
+  user:
+    fileName: 'cmake-{{version}}-windows-x86_64.zip'
+    url: '{{mirror}}/v{{version}}/{{fileName}}'
+  system:
+    fileName: 'cmake-{{version}}-windows-x86_64.msi'
+    url: '{{mirror}}/v{{version}}/{{fileName}}'
+
+install:
+  user:
+    mode: portable
+  system:
+    mode: installer
+    executable: msiexec
+    args: ['/i', '{{installer}}', '/qn', '/norestart', 'ADD_CMAKE_TO_PATH=System']
+
+uninstall:
+  displayName: 'CMake'
+
+mirrors:
+  - id: official
+    name: 'GitHub 官方源'
+    baseUrl: 'https://github.com/Kitware/CMake/releases/download'
+
+defaultMirror: official

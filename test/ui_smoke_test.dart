@@ -27,27 +27,27 @@ void main() {
       isEmpty,
       reason: loadResult.issues.map((issue) => issue.toString()).join('\n'),
     );
-    expect(loadResult.toolCount, 22);
+    expect(loadResult.toolCount, 34);
 
-    // 模拟检测结果：前两个工具由本应用安装过，其余未安装。
+    // 模拟检测结果：Node.js 已安装、Flutter 可升级，其余未安装。
     final installs = <String, InstallRecord>{};
     final infos = <ToolchainInfo>[];
-    for (var index = 0; index < ToolRegistry.tools.length; index++) {
-      final tool = ToolRegistry.tools[index];
+    for (final tool in ToolRegistry.tools) {
+      final installed = tool.id == 'node' || tool.id == 'flutter';
       infos.add(
         ToolchainInfo(
           definition: tool,
-          state: index == 0
+          state: tool.id == 'node'
               ? ToolchainState.installed
-              : (index == 1 ? ToolchainState.outdated : ToolchainState.missing),
-          version: index < 2 ? '1.2.3' : null,
-          executablePath: index < 2
-              ? r'C:\Program Files\Fake\bin\tool.exe'
-              : null,
-          source: index < 2 ? '受管安装（用户级）' : null,
+              : (tool.id == 'flutter'
+                  ? ToolchainState.outdated
+                  : ToolchainState.missing),
+          version: installed ? '1.2.3' : null,
+          executablePath: installed ? r'C:\Program Files\Fake\bin\tool.exe' : null,
+          source: installed ? '受管安装（用户级）' : null,
         ),
       );
-      if (index < 2) {
+      if (installed) {
         installs[tool.id] = InstallRecord(
           scope: InstallScope.user,
           version: '1.2.3',
@@ -89,14 +89,35 @@ void main() {
       of: find.text('Python'),
       matching: find.byType(ToolCard),
     );
-    await tester.tap(
-      find.descendant(of: pythonCard, matching: find.text('安装')),
+    final installButton = find.descendant(
+      of: pythonCard,
+      matching: find.text('安装'),
     );
+    await tester.ensureVisible(installButton);
+    await tester.pumpAndSettle();
+    await tester.tap(installButton);
     await tester.pumpAndSettle();
     expect(find.text('安装方式'), findsOneWidget);
     expect(find.text('下载源'), findsOneWidget);
     expect(find.text('不使用编辑器'), findsOneWidget);
     expect(find.text('开始安装'), findsOneWidget);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+
+    final gradleCard = find.ancestor(
+      of: find.text('Gradle'),
+      matching: find.byType(ToolCard),
+    );
+    final gradleInstall = find.descendant(
+      of: gradleCard,
+      matching: find.text('安装'),
+    );
+    await tester.ensureVisible(gradleInstall);
+    await tester.pumpAndSettle();
+    await tester.tap(gradleInstall);
+    await tester.pumpAndSettle();
+    expect(find.text('依赖'), findsOneWidget);
+    expect(find.text('同时安装 JDK'), findsOneWidget);
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
 

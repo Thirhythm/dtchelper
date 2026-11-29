@@ -35,6 +35,7 @@ class ToolDefinition {
     this.shortcut,
     this.supportsVersionInput = true,
     this.variables = const {},
+    this.requires = const [],
     this.order = 0,
     this.sourcePath,
   });
@@ -109,6 +110,9 @@ class ToolDefinition {
 
   /// 配置中声明的通用模板变量，可用于下载地址、环境变量与附加组件。
   final Map<String, String> variables;
+
+  /// 依赖的工具链 id；未安装时安装对话框会提供一并安装。
+  final List<String> requires;
 
   /// 展示顺序，数值越小越靠前。
   final int order;

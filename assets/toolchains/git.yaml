@@ -1,0 +1,72 @@
+schema: 1
+id: git
+order: 5
+name: Git
+description: 分布式版本控制工具，包含 git 命令行
+category: devTool
+icon: https://cdn.simpleicons.org/git
+homepage: https://git-scm.com/
+
+detect:
+  executable: git.exe
+  versionArgs: ["--version"]
+  versionRegex: 'git version (\d+\.\d+\.\d+)'
+  knownPaths:
+    - '%ProgramFiles%\Git\cmd\git.exe'
+    - '%LOCALAPPDATA%\Programs\Git\cmd\git.exe'
+  managedBin: cmd
+
+version:
+  fallback: '2.56.1'
+  list:
+    - type: json
+      urls:
+        - 'https://api.github.com/repos/git-for-windows/git/releases?per_page=100'
+      root: list
+      filters:
+        - path: draft
+          equals: false
+        - path: prerelease
+          equals: false
+        - path: tag_name
+          matches: '^v\d+\.\d+\.\d+\.windows\.1$'
+      output: tag_name
+      stripPrefix: v
+      stripSuffix: '.windows.1'
+  sources:
+    - type: json
+      urls:
+        - 'https://api.github.com/repos/git-for-windows/git/releases/latest'
+      output: tag_name
+      stripPrefix: v
+      stripSuffix: '.windows.1'
+
+artifacts:
+  user:
+    fileName: 'MinGit-{{version}}-64-bit.zip'
+    url: '{{mirror}}/v{{version}}.windows.1/{{fileName}}'
+  system:
+    fileName: 'Git-{{version}}-64-bit.exe'
+    url: '{{mirror}}/v{{version}}.windows.1/{{fileName}}'
+
+install:
+  user:
+    mode: portable
+  system:
+    mode: installer
+    executable: installer
+    args: ['/VERYSILENT', '/NORESTART', '/NOCANCEL', '/SP-']
+
+uninstall:
+  displayName: 'Git'
+  args: ['/VERYSILENT', '/NORESTART']
+
+mirrors:
+  - id: npmmirror
+    name: 'npmmirror 镜像'
+    baseUrl: 'https://npmmirror.com/mirrors/git-for-windows'
+  - id: official
+    name: 'GitHub 官方源'
+    baseUrl: 'https://github.com/git-for-windows/git/releases/download'
+
+defaultMirror: npmmirror

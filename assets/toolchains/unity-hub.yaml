@@ -1,0 +1,51 @@
+schema: 1
+id: unity-hub
+order: 21
+name: Unity Hub
+description: Unity 编辑器与项目版本的统一管理工具
+category: devEnvironment
+icon: https://svgl.app/library/unity.svg
+homepage: https://unity.com/download
+
+detect:
+  executable: Unity Hub.exe
+  skipVersion: true
+  knownPaths:
+    - '%ProgramFiles%\Unity Hub\Unity Hub.exe'
+    - '%LOCALAPPDATA%\Programs\Unity Hub\Unity Hub.exe'
+  managedBin: ''
+
+version:
+  fallback: '3.3.7'
+  sources:
+    - type: textRegex
+      urls:
+        - 'https://public-cdn.cloud.unity3d.com/hub/prod/latest.yml'
+      pattern: '^version:\s*([\d.]+)'
+
+allowVersionInput: false
+
+artifacts:
+  system:
+    fileName: 'UnityHubSetup.exe'
+    url: 'https://public-cdn.cloud.unity3d.com/hub/prod/UnityHubSetup.exe'
+
+install:
+  system:
+    mode: installer
+    executable: installer
+    args: ['/S']
+
+uninstall:
+  displayName: 'Unity Hub'
+
+warnings:
+  - 安装包约 130 MB，系统级安装需要管理员权限
+  - 安装编辑器仍需要在 Unity Hub 中登录 Unity 账号
+
+mirrors:
+  - id: official
+    name: 'Unity 官方 CDN'
+    baseUrl: 'https://public-cdn.cloud.unity3d.com'
+
+defaultMirror: official

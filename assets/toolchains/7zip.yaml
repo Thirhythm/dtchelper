@@ -1,0 +1,64 @@
+schema: 1
+id: 7zip
+order: 8
+name: 7-Zip
+description: 压缩与解压工具，支持常见压缩格式
+category: devTool
+icon: https://cdn.simpleicons.org/7zip
+homepage: https://www.7-zip.org/
+
+detect:
+  executable: 7z.exe
+  versionRegex: '7-Zip (\d+\.\d+)'
+  knownPaths:
+    - '%ProgramFiles%\7-Zip\7z.exe'
+    - '%ProgramFiles(x86)%\7-Zip\7z.exe'
+
+version:
+  fallback: '26.06'
+  parts:
+    major:
+      pattern: '^(\d+)'
+    minor:
+      pattern: '^\d+\.(\d+)'
+  list:
+    - type: json
+      urls:
+        - 'https://api.github.com/repos/ip7z/7zip/releases?per_page=100'
+      root: list
+      filters:
+        - path: draft
+          equals: false
+        - path: prerelease
+          equals: false
+        - path: tag_name
+          matches: '^\d+\.\d+$'
+      output: tag_name
+      order: max
+  sources:
+    - type: json
+      urls:
+        - 'https://api.github.com/repos/ip7z/7zip/releases/latest'
+      output: tag_name
+
+artifacts:
+  system:
+    fileName: '7z{{major}}{{minor}}-x64.exe'
+    url: '{{mirror}}/{{version}}/{{fileName}}'
+
+install:
+  system:
+    mode: installer
+    executable: installer
+    args: ['/S']
+
+uninstall:
+  displayName: '7-Zip'
+  args: ['/S']
+
+mirrors:
+  - id: official
+    name: 'GitHub 官方源'
+    baseUrl: 'https://github.com/ip7z/7zip/releases/download'
+
+defaultMirror: official

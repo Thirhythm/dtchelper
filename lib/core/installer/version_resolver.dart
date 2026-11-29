@@ -214,7 +214,7 @@ class VersionResolver {
       try {
         final text = await _downloads.getString(_render(urlTemplate, mirror, variables: variables));
         final pattern = RegExp(source.pattern!, multiLine: true);
-        final versions = <String>{};
+        final versions = <String, String>{};
         for (final match in pattern.allMatches(text)) {
           var value =
               (match.groupCount >= 1 ? match.group(1) : match.group(0))?.trim() ??
@@ -222,11 +222,23 @@ class VersionResolver {
           if (source.firstToken) {
             value = value.split(RegExp(r'\s+')).first;
           }
-          if (value.isNotEmpty) versions.add(value);
+          if (value.isEmpty) continue;
+          versions.putIfAbsent(value, () => match.group(0) ?? value);
         }
         if (versions.isEmpty) continue;
-        for (final version in versions) {
-          entries.add(VersionEntry(version));
+        for (final entry in versions.entries) {
+          entries.add(
+            VersionEntry(
+              entry.key,
+              downloadUrl: _templateDownloadUrl(
+                source,
+                mirror,
+                entry.key,
+                entry.value,
+                variables,
+              ),
+            ),
+          );
         }
       } catch (_) {
         continue;
@@ -458,7 +470,10 @@ class VersionResolver {
       return data is Map ? data.values.toList() : const [];
     }
     final value = _path(data, root);
-    return value is List ? value : const [];
+    if (value is List) return value;
+    // 支持 npm registry 这类以映射形式存放的版本集合（如 versions）。
+    if (value is Map) return value.values.toList();
+    return const [];
   }
 
   Object? _select(List<Object?> items, VersionSource source) {
@@ -591,15 +606,37 @@ class VersionResolver {
     for (final urlTemplate in source.urls) {
       try {
         final text = await _downloads.getString(_render(urlTemplate, mirror, variables: variables));
-        final match = RegExp(source.pattern!, multiLine: true).firstMatch(text);
-        if (match == null) continue;
-        var value =
-            (match.groupCount >= 1 ? match.group(1) : match.group(0))?.trim() ??
-            '';
-        if (source.firstToken) {
-          value = value.split(RegExp(r'\s+')).first;
+        final pattern = RegExp(source.pattern!, multiLine: true);
+        final matches = <({String version, String matched})>[];
+        for (final match in pattern.allMatches(text)) {
+          var value =
+              (match.groupCount >= 1 ? match.group(1) : match.group(0))?.trim() ??
+              '';
+          if (source.firstToken) {
+            value = value.split(RegExp(r'\s+')).first;
+          }
+          if (value.isEmpty) continue;
+          matches.add((version: value, matched: match.group(0) ?? value));
         }
-        if (value.isNotEmpty) return ResolvedVersion(value);
+        if (matches.isEmpty) continue;
+
+        var selected = matches.first;
+        if (source.order == 'max' || source.order == 'min') {
+          final sorted = [...matches]
+            ..sort((a, b) => VersionUtils.compare(a.version, b.version));
+          selected = source.order == 'min' ? sorted.first : sorted.last;
+        }
+
+        return ResolvedVersion(
+          selected.version,
+          downloadUrl: _templateDownloadUrl(
+            source,
+            mirror,
+            selected.version,
+            selected.matched,
+            variables,
+          ),
+        );
       } catch (_) {
         continue;
       }
@@ -669,6 +706,24 @@ class VersionResolver {
     }
 
     return null;
+  }
+
+  /// 文本匹配类版本源可通过 downloadUrl 模板生成精确下载地址。
+  static String? _templateDownloadUrl(
+    VersionSource source,
+    MirrorOption mirror,
+    String version,
+    String matched,
+    Map<String, String> variables,
+  ) {
+    final template = source.downloadUrl;
+    if (template == null || template.isEmpty) return null;
+    return _render(
+      template,
+      mirror,
+      extra: {'version': version, 'match': matched},
+      variables: variables,
+    );
   }
 
   static String? _downloadField(Object? item, VersionSource source) {

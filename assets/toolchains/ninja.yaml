@@ -1,0 +1,57 @@
+schema: 1
+id: ninja
+order: 7
+name: Ninja
+description: 轻量级高性能构建系统
+category: devTool
+homepage: https://ninja-build.org/
+
+detect:
+  executable: ninja.exe
+  versionArgs: ["--version"]
+  versionRegex: '^(\d+\.\d+\.\d+)'
+  managedBin: ''
+
+version:
+  fallback: '1.13.2'
+  list:
+    - type: json
+      urls:
+        - 'https://api.github.com/repos/ninja-build/ninja/releases?per_page=100'
+      root: list
+      filters:
+        - path: draft
+          equals: false
+        - path: prerelease
+          equals: false
+        - path: tag_name
+          matches: '^v\d+\.\d+\.\d+$'
+      output: tag_name
+      stripPrefix: v
+  sources:
+    - type: json
+      urls:
+        - 'https://api.github.com/repos/ninja-build/ninja/releases/latest'
+      output: tag_name
+      stripPrefix: v
+
+artifacts:
+  user:
+    fileName: 'ninja-win.zip'
+    url: '{{mirror}}/v{{version}}/{{fileName}}'
+  system:
+    fileName: 'ninja-win.zip'
+    url: '{{mirror}}/v{{version}}/{{fileName}}'
+
+install:
+  user:
+    mode: portable
+  system:
+    mode: portable-system
+
+mirrors:
+  - id: official
+    name: 'GitHub 官方源'
+    baseUrl: 'https://github.com/ninja-build/ninja/releases/download'
+
+defaultMirror: official

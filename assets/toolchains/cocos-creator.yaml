@@ -1,0 +1,46 @@
+schema: 1
+id: cocos-creator
+order: 22
+name: Cocos Creator
+description: 开源游戏引擎与编辑器，支持 2D / 3D 与多平台发布
+category: devEnvironment
+homepage: https://www.cocos.com/creator
+
+detect:
+  executable: CocosCreator.exe
+  skipVersion: true
+  knownPaths:
+    - '%PROGRAMDATA%\cocos\editors\Creator\*\CocosCreator.exe'
+    - '%LOCALAPPDATA%\Programs\CocosCreator\CocosCreator.exe'
+  managedBin: ''
+
+version:
+  fallback: '3.8.8'
+  list:
+    - type: textRegex
+      urls:
+        - 'https://www.cocos.com/creator-download'
+      pattern: 'CocosCreator-v(\d+\.\d+\.\d+)-win-\d+\.zip'
+      downloadUrl: 'https://download.cocos.com/CocosCreator/v{{version}}/{{match}}'
+  sources:
+    - type: textRegex
+      urls:
+        - 'https://www.cocos.com/creator-download'
+      pattern: 'CocosCreator-v(\d+\.\d+\.\d+)-win-\d+\.zip'
+      downloadUrl: 'https://download.cocos.com/CocosCreator/v{{version}}/{{match}}'
+      order: max
+
+install:
+  user:
+    mode: portable
+
+warnings:
+  - 安装包约 1 GB，下载耗时较长
+  - 首次使用需要在编辑器中登录 Cocos 账号
+
+mirrors:
+  - id: official
+    name: 'Cocos 官方 CDN'
+    baseUrl: 'https://download.cocos.com'
+
+defaultMirror: official

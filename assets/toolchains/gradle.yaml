@@ -1,0 +1,59 @@
+schema: 1
+id: gradle
+order: 19
+name: Gradle
+description: JVM 多语言构建工具，支持 Groovy / Kotlin DSL
+category: devEnvironment
+homepage: https://gradle.org/
+
+requires: jdk
+
+detect:
+  executable: gradle.bat
+  versionArgs: ["-version"]
+  versionRegex: 'Gradle (\d+\.\d+(?:\.\d+)?)'
+  knownPaths:
+    - '%ProgramFiles%\Gradle\gradle-*\bin\gradle.bat'
+    - '%USERPROFILE%\.gradle\wrapper\dists\*\*\gradle-*\bin\gradle.bat'
+  managedBin: bin
+
+version:
+  fallback: '9.9.3'
+  list:
+    - type: json
+      urls:
+        - 'https://services.gradle.org/versions/all'
+      root: list
+      filters:
+        - path: final
+          equals: true
+      output: version
+  sources:
+    - type: json
+      urls:
+        - 'https://services.gradle.org/versions/current'
+      output: version
+
+artifacts:
+  user:
+    fileName: 'gradle-{{version}}-bin.zip'
+    url: '{{mirror}}/gradle-{{version}}-bin.zip'
+
+install:
+  user:
+    mode: portable
+    env:
+      GRADLE_HOME: '{{installDir}}'
+
+warnings:
+  - 需要先安装 JDK，并设置 JAVA_HOME
+
+mirrors:
+  - id: tencent
+    name: '腾讯云镜像'
+    baseUrl: 'https://mirrors.cloud.tencent.com/gradle'
+  - id: official
+    name: '官方源'
+    baseUrl: 'https://services.gradle.org/distributions'
+
+defaultMirror: tencent

@@ -3,6 +3,7 @@ import 'dart:io';
 /// 工具类别。
 enum ToolCategory {
   devEnvironment('开发环境'),
+  devTool('开发工具'),
   languageSdk('语言 SDK'),
   editor('编辑器');
 

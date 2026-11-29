@@ -1,0 +1,65 @@
+schema: 1
+id: react-native
+order: 25
+name: React Native
+description: 使用 React 构建 iOS / Android 原生应用的框架
+category: devEnvironment
+homepage: https://reactnative.dev/
+
+requires: node
+
+detect:
+  executable: react-native.cmd
+  versionArgs: ["--version"]
+  versionRegex: '(\d+\.\d+\.\d+)'
+  knownPaths:
+    - '%APPDATA%\npm\react-native.cmd'
+  managedBin: ''
+
+version:
+  fallback: '0.88.1'
+  sources:
+    - type: json
+      urls:
+        - '{{mirror}}/react-native/latest'
+      output: version
+
+allowVersionInput: false
+
+install:
+  user:
+    mode: manager
+    manager: npm
+    args: ['install', '-g', 'react-native@{{version}}', '--registry={{mirror}}']
+    path: '%APPDATA%\npm'
+
+uninstall:
+  script: |
+    $npm = Get-Command npm.cmd -ErrorAction SilentlyContinue
+    if (-not $npm) {
+      $candidates = @(
+        (Join-Path $env:APPDATA 'dtcHelper\toolchains\node\current\npm.cmd'),
+        (Join-Path $env:ProgramFiles 'dtcHelper\toolchains\node\current\npm.cmd'),
+        (Join-Path $env:ProgramFiles 'nodejs\npm.cmd'),
+        (Join-Path $env:LOCALAPPDATA 'Programs\nodejs\npm.cmd')
+      )
+      foreach ($candidate in $candidates) {
+        if (Test-Path -LiteralPath $candidate) { $npm = Get-Item -LiteralPath $candidate; break }
+      }
+    }
+    if (-not $npm) { throw '未找到 npm，请先安装 Node.js' }
+    & $npm.Source uninstall -g react-native
+
+warnings:
+  - 需要先安装 Node.js（含 npm），通过 npm 全局安装
+  - 官方推荐在项目内使用 npx 创建应用，全局 CLI 仅用于便捷调用
+
+mirrors:
+  - id: npmmirror
+    name: 'npmmirror 淘宝源'
+    baseUrl: 'https://registry.npmmirror.com'
+  - id: official
+    name: 'npm 官方源'
+    baseUrl: 'https://registry.npmjs.org'
+
+defaultMirror: npmmirror
