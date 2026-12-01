@@ -1,9 +1,9 @@
 schema: 1
 id: cocos-creator
-order: 22
+order: 42
 name: Cocos Creator
 description: 开源游戏引擎与编辑器，支持 2D / 3D 与多平台发布
-category: devEnvironment
+category: gameEngine
 homepage: https://www.cocos.com/creator
 
 detect:

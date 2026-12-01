@@ -1,9 +1,9 @@
 schema: 1
 id: maven
-order: 18
+order: 23
 name: Apache Maven
 description: Java 项目构建与依赖管理工具
-category: devEnvironment
+category: buildTool
 homepage: https://maven.apache.org/
 
 requires: jdk

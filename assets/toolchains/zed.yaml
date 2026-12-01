@@ -1,6 +1,6 @@
 schema: 1
 id: zed
-order: 105
+order: 53
 name: Zed
 description: 高性能代码编辑器，内置 AI 与多人协作
 category: editor

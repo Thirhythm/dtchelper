@@ -1,9 +1,9 @@
 schema: 1
 id: tauri
-order: 24
+order: 33
 name: Tauri
 description: 使用 Rust 与 Web 前端构建轻量桌面应用的框架
-category: devEnvironment
+category: framework
 icon: https://svgl.app/library/tauri.svg
 homepage: https://tauri.app/
 

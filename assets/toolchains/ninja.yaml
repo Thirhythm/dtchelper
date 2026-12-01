@@ -1,9 +1,9 @@
 schema: 1
 id: ninja
-order: 7
+order: 21
 name: Ninja
 description: 轻量级高性能构建系统
-category: devTool
+category: buildTool
 homepage: https://ninja-build.org/
 
 detect:

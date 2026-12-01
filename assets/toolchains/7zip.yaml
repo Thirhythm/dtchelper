@@ -1,9 +1,9 @@
 schema: 1
 id: 7zip
-order: 8
+order: 71
 name: 7-Zip
 description: 压缩与解压工具，支持常见压缩格式
-category: devTool
+category: utility
 icon: https://cdn.simpleicons.org/7zip
 homepage: https://www.7-zip.org/
 

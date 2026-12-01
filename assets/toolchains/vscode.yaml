@@ -1,6 +1,6 @@
 schema: 1
 id: vscode
-order: 100
+order: 50
 name: Visual Studio Code
 description: 轻量级代码编辑器，支持扩展与命令行
 category: editor

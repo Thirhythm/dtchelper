@@ -1,6 +1,6 @@
 schema: 1
 id: visualstudio-2022
-order: 111
+order: 61
 name: Visual Studio 2022
 description: 上一代长期维护版本，默认包含 .NET、C++ 与 Web 开发工作负载
 category: editor

@@ -1,9 +1,9 @@
 schema: 1
 id: dart
-order: 90
+order: 18
 name: Dart
 description: Dart SDK，包含 dart 与 pub 包管理器
-category: languageSdk
+category: runtime
 icon: https://svgl.app/library/dart.svg
 homepage: https://dart.dev/
 

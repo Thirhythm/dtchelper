@@ -1,9 +1,9 @@
 schema: 1
 id: godot
-order: 17
+order: 40
 name: Godot
 description: 开源游戏引擎，支持 2D / 3D 项目开发与多平台导出
-category: devEnvironment
+category: gameEngine
 icon: https://svgl.app/library/godot_engine.svg
 homepage: https://godotengine.org/
 

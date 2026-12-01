@@ -121,14 +121,13 @@ steps:
       isEmpty,
       reason: ToolRegistry.issues.map((issue) => issue.toString()).join('\n'),
     );
-    expect(ToolRegistry.tools.length, 36);
+    expect(ToolRegistry.tools.length, 35);
     expect(ToolRegistry.byId('ruby'), isNotNull);
     expect(ToolRegistry.byId('godot'), isNotNull);
     expect(ToolRegistry.byId('visualstudio'), isNotNull);
     expect(ToolRegistry.byId('visualstudio-2022'), isNotNull);
     expect(ToolRegistry.byId('flutter'), isNotNull);
     expect(ToolRegistry.byId('node'), isNotNull);
-    expect(ToolRegistry.byId('cursor'), isNotNull);
     expect(ToolRegistry.byId('idea'), isNotNull);
     expect(ToolRegistry.byId('pycharm'), isNotNull);
     expect(ToolRegistry.byId('sublime'), isNotNull);
@@ -150,7 +149,7 @@ steps:
 
   test('Godot 提供导出模板附加项', () {
     final godot = ToolRegistry.byId('godot')!;
-    expect(godot.category, ToolCategory.devEnvironment);
+    expect(godot.category, ToolCategory.gameEngine);
     expect(godot.addons.map((addon) => addon.id), contains('export-templates'));
     expect(godot.addons.first.defaultEnabled, isTrue);
     expect(godot.addons.first.target, contains('export_templates'));
@@ -202,11 +201,11 @@ steps:
     expect(ToolRegistry.byId('node')!.hasMirrorChoice, isTrue);
   });
 
-  test('Cursor 版本源可解析下载地址字段', () {
-    final cursor = ToolRegistry.byId('cursor');
-    expect(cursor, isNotNull);
-    expect(cursor!.version.sources.first.downloadField, 'downloadUrl');
-    expect(cursor.supportsVersionInput, isFalse);
+  test('TRAE CN 版本源可解析下载地址字段', () {
+    final trae = ToolRegistry.byId('trae-cn');
+    expect(trae, isNotNull);
+    expect(trae!.version.sources.first.downloadField, 'url');
+    expect(trae.supportsVersionInput, isFalse);
   });
 
   test('工具版本列表配置', () {
@@ -214,7 +213,6 @@ steps:
     expect(ToolRegistry.byId('vscode')!.supportsVersionInput, isTrue);
     expect(ToolRegistry.byId('mingw')!.supportsVersionInput, isTrue);
     expect(ToolRegistry.byId('sublime')!.supportsVersionInput, isFalse);
-    expect(ToolRegistry.byId('cursor')!.supportsVersionInput, isFalse);
   });
 
   group('编辑器扩展按语言配置', () {
@@ -235,7 +233,7 @@ steps:
         for (final tool in ToolRegistry.tools)
           if (tool.isEditor && tool.hasExtensionsFor('python')) tool.id,
       ];
-      expect(pythonEditors, containsAll(['vscode', 'cursor', 'pycharm']));
+      expect(pythonEditors, containsAll(['vscode', 'pycharm']));
       expect(pythonEditors, isNot(contains('idea')));
       expect(pythonEditors, isNot(contains('neovim')));
 
@@ -243,14 +241,17 @@ steps:
         for (final tool in ToolRegistry.tools)
           if (tool.isEditor && tool.hasExtensionsFor('jdk')) tool.id,
       ];
-      expect(javaEditors, containsAll(['vscode', 'cursor', 'idea']));
+      expect(javaEditors, containsAll(['vscode', 'idea']));
       expect(javaEditors, isNot(contains('pycharm')));
     });
 
     test('未声明 languages 的扩展对所有语言生效', () {
-      final cursor = ToolRegistry.byId('cursor')!;
-      expect(cursor.extensionsFor('go').map((e) => e.id), ['golang.go']);
-      expect(cursor.hasExtensionsFor('node'), isFalse);
+      final vscode = ToolRegistry.byId('vscode')!;
+      expect(
+        vscode.extensionsFor('node').map((e) => e.id),
+        contains('ms-ceintl.vscode-language-pack-zh-hans'),
+      );
+      expect(vscode.hasExtensionsFor('node'), isFalse);
     });
 
     test('JetBrains IDE 使用 installPlugins 安装扩展', () {
@@ -268,9 +269,8 @@ steps:
         contains('com.intellij.zh'),
       );
 
-      // VS Code / Cursor 未声明参数时回退到 --install-extension。
+      // VS Code 未声明参数时回退到 --install-extension。
       expect(ToolRegistry.byId('vscode')!.extensionArgs, isEmpty);
-      expect(ToolRegistry.byId('cursor')!.extensionArgs, isEmpty);
     });
   });
 
@@ -431,7 +431,7 @@ steps:
   });
 
   test('安装器类工具提供卸载定位信息', () {
-    for (final id in ['node', 'python', 'jdk', 'go', 'dotnet', 'vscode', 'cursor']) {
+    for (final id in ['node', 'python', 'jdk', 'go', 'dotnet', 'vscode']) {
       final tool = ToolRegistry.byId(id);
       expect(tool, isNotNull, reason: id);
       expect(tool!.uninstall?.displayName, isNotEmpty, reason: id);

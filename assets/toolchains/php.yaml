@@ -1,9 +1,9 @@
 schema: 1
 id: php
-order: 80
+order: 16
 name: PHP
 description: PHP 解释器，附带 Composer 生态配置
-category: languageSdk
+category: runtime
 icon: https://svgl.app/library/php.svg
 homepage: https://www.php.net/
 

@@ -1,9 +1,9 @@
 schema: 1
 id: mingw
-order: 60
+order: 19
 name: MinGW-w64
 description: Windows 平台 GCC / G++ / GDB 与 make 工具链
-category: languageSdk
+category: runtime
 icon: https://www.mingw-w64.org/logo.svg
 homepage: https://winlibs.com/
 

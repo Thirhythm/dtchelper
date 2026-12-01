@@ -1,9 +1,9 @@
 schema: 1
 id: react-native
-order: 25
+order: 32
 name: React Native
 description: 使用 React 构建 iOS / Android 原生应用的框架
-category: devEnvironment
+category: framework
 homepage: https://reactnative.dev/
 
 requires: node

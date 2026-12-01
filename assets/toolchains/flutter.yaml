@@ -1,9 +1,9 @@
 schema: 1
 id: flutter
-order: 15
+order: 30
 name: Flutter
 description: Flutter 跨平台 UI 框架，包含 Dart SDK 与 flutter 命令
-category: devEnvironment
+category: framework
 icon: https://svgl.app/library/flutter.svg
 homepage: https://flutter.dev/
 

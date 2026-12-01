@@ -1,6 +1,6 @@
 schema: 1
 id: visualstudio
-order: 110
+order: 60
 name: Visual Studio 2026
 description: 微软官方 IDE，默认包含 .NET、C++ 与 Web 开发工作负载
 category: editor

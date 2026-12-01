@@ -1,9 +1,9 @@
 schema: 1
 id: dotnet
-order: 70
+order: 17
 name: .NET SDK
 description: C# / F# / VB 开发工具包，包含 dotnet 命令
-category: languageSdk
+category: runtime
 icon: https://svgl.app/library/dotnet.svg
 homepage: https://dotnet.microsoft.com/
 

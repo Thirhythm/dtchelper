@@ -1,9 +1,9 @@
 schema: 1
 id: gradle
-order: 19
+order: 22
 name: Gradle
 description: JVM 多语言构建工具，支持 Groovy / Kotlin DSL
-category: devEnvironment
+category: buildTool
 homepage: https://gradle.org/
 
 requires: jdk

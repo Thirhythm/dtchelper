@@ -1,9 +1,9 @@
 schema: 1
 id: git
-order: 5
+order: 70
 name: Git
 description: 分布式版本控制工具，包含 git 命令行
-category: devTool
+category: utility
 icon: https://cdn.simpleicons.org/git
 homepage: https://git-scm.com/
 

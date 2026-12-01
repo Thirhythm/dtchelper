@@ -2,10 +2,12 @@ import 'dart:io';
 
 /// 工具类别。
 enum ToolCategory {
-  devEnvironment('开发环境'),
-  devTool('开发工具'),
-  languageSdk('语言 SDK'),
-  editor('编辑器');
+  runtime('语言运行时'),
+  buildTool('构建工具'),
+  framework('开发框架'),
+  gameEngine('游戏引擎'),
+  editor('编辑器与 IDE'),
+  utility('效率工具');
 
   const ToolCategory(this.label);
   final String label;

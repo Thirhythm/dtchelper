@@ -1,9 +1,9 @@
 schema: 1
 id: unity-hub
-order: 21
+order: 41
 name: Unity Hub
 description: Unity 编辑器与项目版本的统一管理工具
-category: devEnvironment
+category: gameEngine
 icon: https://svgl.app/library/unity.svg
 homepage: https://unity.com/download
 

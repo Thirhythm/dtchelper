@@ -1,9 +1,9 @@
 schema: 1
 id: go
-order: 40
+order: 13
 name: Go
 description: Go 语言工具链，包含 go 命令与标准库
-category: languageSdk
+category: runtime
 icon: https://svgl.app/library/golang.svg
 homepage: https://go.dev/
 

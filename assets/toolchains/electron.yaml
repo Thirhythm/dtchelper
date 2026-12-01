@@ -1,9 +1,9 @@
 schema: 1
 id: electron
-order: 23
+order: 31
 name: Electron
 description: 使用 Web 技术构建跨平台桌面应用的框架
-category: devEnvironment
+category: framework
 icon: https://svgl.app/library/electron.svg
 homepage: https://www.electronjs.org/
 

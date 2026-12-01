@@ -1,6 +1,6 @@
 schema: 1
 id: dev-cpp
-order: 109
+order: 59
 name: Dev-C++
 description: 轻量级 C/C++ IDE，内置 TDM-GCC
 category: editor

@@ -1,6 +1,6 @@
 schema: 1
 id: eclipse
-order: 107
+order: 58
 name: Eclipse IDE
 description: 经典 Java IDE，基于插件扩展
 category: editor

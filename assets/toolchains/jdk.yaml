@@ -1,9 +1,9 @@
 schema: 1
 id: jdk
-order: 30
+order: 12
 name: JDK
 description: Eclipse Temurin JDK（Java 开发工具包）
-category: languageSdk
+category: runtime
 icon: https://svgl.app/library/java.svg
 homepage: https://adoptium.net/
 

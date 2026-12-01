@@ -1,6 +1,6 @@
 schema: 1
 id: neovim
-order: 104
+order: 55
 name: Neovim
 description: 现代化 Vim 编辑器，在终端中运行
 category: editor

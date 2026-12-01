@@ -1,9 +1,9 @@
 schema: 1
 id: spring-boot
-order: 20
+order: 34
 name: Spring Boot CLI
 description: Spring Boot 命令行工具，可快速创建与运行 Java 应用
-category: devEnvironment
+category: framework
 icon: https://svgl.app/library/spring.svg
 homepage: https://spring.io/projects/spring-boot
 

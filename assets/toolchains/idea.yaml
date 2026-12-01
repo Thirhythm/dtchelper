@@ -1,6 +1,6 @@
 schema: 1
 id: idea
-order: 102
+order: 56
 name: IntelliJ IDEA
 description: JetBrains Java / Kotlin IDE，免费版即可使用
 category: editor

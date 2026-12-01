@@ -1,9 +1,9 @@
 schema: 1
 id: rust
-order: 50
+order: 14
 name: Rust
 description: Rust 编译器 rustc 与 Cargo 包管理器
-category: languageSdk
+category: runtime
 icon: https://svgl.app/library/rust.svg
 homepage: https://www.rust-lang.org/
 

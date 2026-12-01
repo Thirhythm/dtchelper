@@ -1,9 +1,9 @@
 schema: 1
 id: python
-order: 20
+order: 11
 name: Python
 description: Python 3.13 解释器，附带 pip 包管理器
-category: languageSdk
+category: runtime
 icon: https://svgl.app/library/python.svg
 homepage: https://www.python.org/
 

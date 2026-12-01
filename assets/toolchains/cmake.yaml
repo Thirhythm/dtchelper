@@ -1,9 +1,9 @@
 schema: 1
 id: cmake
-order: 6
+order: 20
 name: CMake
 description: 跨平台构建工具，生成编译工程与构建脚本
-category: devTool
+category: buildTool
 icon: https://cdn.simpleicons.org/cmake
 homepage: https://cmake.org/
 

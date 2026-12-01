@@ -58,11 +58,11 @@ class ToolConfigParser {
     if (name.isEmpty) errors.add('缺少 name');
 
     final description = YamlValue.text(map['description']) ?? '';
-    final categoryText = YamlValue.text(map['category']) ?? 'languageSdk';
+    final categoryText = YamlValue.text(map['category']) ?? 'runtime';
     final category = _category(categoryText);
     if (category == null) {
       errors.add(
-        'category 不受支持：$categoryText（可选 languageSdk/devEnvironment/devTool/editor）',
+        'category 不受支持：$categoryText（可选 runtime/buildTool/framework/gameEngine/editor/utility）',
       );
     }
 

@@ -1,9 +1,9 @@
 schema: 1
 id: ruby
-order: 55
+order: 15
 name: Ruby
 description: Ruby 解释器，附带 RubyGems 与 Bundler
-category: languageSdk
+category: runtime
 icon: https://svgl.app/library/ruby.svg
 homepage: https://rubyinstaller.org/
 
