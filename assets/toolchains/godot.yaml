@@ -44,15 +44,10 @@ artifacts:
   user:
     fileName: 'Godot_v{{version}}-stable_win64.exe.zip'
     url: '{{mirror}}/godotengine/godot/releases/download/{{version}}-stable/{{fileName}}'
-  system:
-    fileName: 'Godot_v{{version}}-stable_win64.exe.zip'
-    url: '{{mirror}}/godotengine/godot/releases/download/{{version}}-stable/{{fileName}}'
 
 install:
   user:
     mode: portable
-  system:
-    mode: portable-system
 
 shortcut:
   name: Godot

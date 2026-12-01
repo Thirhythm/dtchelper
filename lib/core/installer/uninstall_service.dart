@@ -70,9 +70,6 @@ class UninstallService {
       case InstallMode.portable:
         await _removePortable(tool, context);
         break;
-      case InstallMode.portableSystem:
-        await _removePortableSystem(tool, action, context);
-        break;
       case InstallMode.installer:
         if ((tool.uninstall?.script ?? '').trim().isNotEmpty) {
           await _runCustomUninstall(request, context);
@@ -126,47 +123,6 @@ class UninstallService {
     } else {
       context.log('未找到安装目录 $base');
     }
-  }
-
-  /// 系统级便携安装：提权删除 Program Files 目录并清理机器 PATH。
-  Future<void> _removePortableSystem(
-    ToolDefinition tool,
-    InstallActionConfig action,
-    TaskContext context,
-  ) async {
-    final root = p.join(_programFiles, 'dtcHelper', 'toolchains', tool.id);
-    final envLines = StringBuffer();
-    for (final key in action.env.keys) {
-      envLines.writeln(
-        "[Environment]::SetEnvironmentVariable(${ProcessRunner.psQuote(key)}, \$null, 'Machine')",
-      );
-    }
-
-    final script =
-        '''
-\$ErrorActionPreference = 'Stop'
-\$root = ${ProcessRunner.psQuote(root)}
-if (Test-Path -LiteralPath \$root) {
-  \$current = Join-Path \$root 'current'
-  if (Test-Path -LiteralPath \$current) {
-    try { Remove-Item -LiteralPath \$current -Force -ErrorAction Stop } catch { Remove-Item -LiteralPath \$current -Recurse -Force }
-  }
-  Remove-Item -LiteralPath \$root -Recurse -Force
-}
-\$prefix = \$root.ToLower()
-\$entries = @([Environment]::GetEnvironmentVariable('Path', 'Machine') -split ';' | Where-Object { \$_ -and \$_.Trim() -ne '' -and -not \$_.Trim().ToLower().StartsWith(\$prefix) })
-[Environment]::SetEnvironmentVariable('Path', (\$entries -join ';'), 'Machine')
-$envLines''';
-
-    context.progress(0.3, '删除系统目录（需要管理员权限）');
-    final code = await Elevation.runPowerShell(
-      script,
-      timeout: const Duration(minutes: 10),
-    );
-    if (code != 0) {
-      throw Exception('系统级卸载失败，退出码 $code');
-    }
-    context.success('已删除 $root');
   }
 
   /// 执行 YAML 声明的自定义卸载脚本（适用于安装脚本安装、无注册表项的工具）。
@@ -442,8 +398,6 @@ if (Test-Path -LiteralPath \$base) { Remove-Item -LiteralPath \$base -Recurse -F
             prefixes.add(expandEnvironment(action.path!));
           }
           break;
-        case InstallMode.portableSystem:
-          break;
         case InstallMode.installer:
           if ((tool.uninstall?.script ?? '').trim().isNotEmpty) {
             prefixes.add(p.join(DataPaths.toolchainsDir, tool.id));
@@ -487,6 +441,8 @@ if (Test-Path -LiteralPath \$base) { Remove-Item -LiteralPath \$base -Recurse -F
       for (final key in tool.uninstall?.envKeys ?? const <String>[]) {
         final value = await environment.getVariable(key, InstallScope.user);
         if (value == null) continue;
+        // 仅清理指向本应用工具目录的值，避免覆盖用户原有配置。
+        if (!PathUtils.isInside(value, DataPaths.toolchainsDir)) continue;
         await environment.removeVariable(key, InstallScope.user);
         context.log('已删除用户环境变量 $key');
       }
@@ -555,7 +511,4 @@ if (Test-Path -LiteralPath \$base) { Remove-Item -LiteralPath \$base -Recurse -F
     if (buffer.isNotEmpty) args.add(buffer.toString());
     return args;
   }
-
-  String get _programFiles =>
-      Platform.environment['ProgramFiles'] ?? r'C:\Program Files';
 }

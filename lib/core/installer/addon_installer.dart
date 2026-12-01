@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
@@ -9,6 +10,7 @@ import '../system/data_paths.dart';
 import '../system/download_client.dart';
 import '../system/format.dart';
 import '../system/path_utils.dart';
+import '../system/process_runner.dart';
 import '../tasks/task.dart';
 
 /// 下载并安装工具的可选附加组件（如 Godot 导出模板）。
@@ -51,7 +53,11 @@ class AddonInstaller {
               ? renderTemplate(fileNameTemplate, addonVariables)
               : null;
       if (fileName != null) addonVariables['fileName'] = fileName;
-      final url = renderTemplate(addon.url, addonVariables);
+      if (addon.isScript) {
+        await _runScript(addon, addonVariables, context, base);
+        continue;
+      }
+      final url = renderTemplate(addon.url!, addonVariables);
       final archive = File(
         p.join(
           DataPaths.downloadsDir,
@@ -97,7 +103,7 @@ class AddonInstaller {
             throw Exception('${addon.name} 解压目录不存在：$source');
           }
           final target = Directory(
-            expandEnvironment(renderTemplate(addon.target, variables)),
+            expandEnvironment(renderTemplate(addon.target!, variables)),
           );
           context.log('安装 ${addon.name} 到 ${target.path}');
           await _copyDirectory(sourceDir, target);
@@ -114,6 +120,80 @@ class AddonInstaller {
     }
   }
 
+  /// 执行脚本型附加组件（如 MSYS2 工具链），实时输出日志。
+  Future<void> _runScript(
+    ToolAddon addon,
+    Map<String, String> variables,
+    TaskContext context,
+    double base,
+  ) async {
+    final script = renderTemplate(addon.script!, variables);
+    context.progress(base, '安装 ${addon.name}');
+    context.log('执行 ${addon.name} 安装脚本，可能需要较长时间');
+
+    final Process process;
+    try {
+      process = await Process.start(
+        'powershell.exe',
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-ExecutionPolicy',
+          'Bypass',
+          '-Command',
+          '\$ProgressPreference = "SilentlyContinue"; '
+              '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; '
+              '\$OutputEncoding = [System.Text.Encoding]::UTF8; '
+              '$script',
+        ],
+        environment: {
+          'DTC_TOOL_INSTALL_DIR': variables['installDir'] ?? '',
+          'DTC_TOOL_VERSION': variables['version'] ?? '',
+        },
+      );
+    } catch (error) {
+      throw Exception('无法启动 ${addon.name} 安装脚本：$error');
+    }
+
+    final stdout = _LineCollector((line) => context.log(line));
+    final stderr = _LineCollector((line) => context.warning(line));
+    final subscriptions = [
+      process.stdout.listen(stdout.add),
+      process.stderr.listen(stderr.add),
+    ];
+    final cancelTimer = Timer.periodic(const Duration(seconds: 2), (_) {
+      if (context.isCanceled) _killProcessTree(process);
+    });
+
+    int exitCode;
+    try {
+      exitCode = await process.exitCode;
+    } finally {
+      cancelTimer.cancel();
+      for (final subscription in subscriptions) {
+        await subscription.cancel();
+      }
+      stdout.flush();
+      stderr.flush();
+    }
+
+    if (context.isCanceled) throw const TaskCanceledException();
+    if (exitCode != 0) {
+      throw Exception('${addon.name} 安装失败，退出码 $exitCode');
+    }
+    context.success('已安装 ${addon.name}');
+  }
+
+  void _killProcessTree(Process process) {
+    try {
+      unawaited(
+        Process.start('taskkill.exe', ['/PID', '${process.pid}', '/T', '/F']),
+      );
+    } catch (_) {
+      process.kill();
+    }
+  }
+
   Future<void> _copyDirectory(Directory source, Directory target) async {
     await target.create(recursive: true);
     await for (final entity in source.list()) {
@@ -124,5 +204,40 @@ class AddonInstaller {
         await entity.copy(path);
       }
     }
+  }
+}
+
+/// 把字节流按行拆分并解码，避免多字节字符被分块截断。
+class _LineCollector {
+  _LineCollector(this._onLine);
+
+  final void Function(String) _onLine;
+  final List<int> _pending = [];
+
+  void add(List<int> chunk) {
+    _pending.addAll(chunk);
+    var start = 0;
+    for (var index = 0; index < _pending.length; index++) {
+      if (_pending[index] != 10) continue;
+      _emit(_pending.sublist(start, index));
+      start = index + 1;
+    }
+    if (start > 0) _pending.removeRange(0, start);
+    // 进度条等无换行输出，避免无限累积。
+    if (_pending.length > 4096) {
+      _emit(_pending);
+      _pending.clear();
+    }
+  }
+
+  void flush() {
+    if (_pending.isEmpty) return;
+    _emit(_pending);
+    _pending.clear();
+  }
+
+  void _emit(List<int> bytes) {
+    final text = ProcessRunner.decodeBytes(bytes).replaceAll('\r', '').trim();
+    if (text.isNotEmpty) _onLine(text);
   }
 }

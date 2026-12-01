@@ -145,6 +145,8 @@ Future<void> checkTool(ToolDefinition tool) async {
 
     // 附加组件。
     for (final addon in tool.addons) {
+      final urlTemplate = addon.url;
+      if (addon.isScript || urlTemplate == null) continue;
       try {
         final variables = <String, String>{
           ...tool.builtinVariables,
@@ -156,7 +158,7 @@ Future<void> checkTool(ToolDefinition tool) async {
         if (fileName != null && fileName.isNotEmpty) {
           variables['fileName'] = renderTemplate(fileName, variables);
         }
-        final url = renderTemplate(addon.url, variables);
+        final url = renderTemplate(urlTemplate, variables);
         if (!await urlReachable(url)) {
           _error('$prefix 附加组件 ${addon.id} 不可达（${mirror.id}）：$url');
         }

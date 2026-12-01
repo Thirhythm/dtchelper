@@ -1,0 +1,101 @@
+schema: 1
+id: ruby
+order: 55
+name: Ruby
+description: Ruby 解释器，附带 RubyGems 与 Bundler
+category: languageSdk
+icon: https://svgl.app/library/ruby.svg
+homepage: https://rubyinstaller.org/
+
+detect:
+  executable: ruby.exe
+  versionArgs: ["--version"]
+  versionRegex: 'ruby\s+(\d+\.\d+\.\d+)'
+  knownPaths:
+    - '%SystemDrive%\Ruby*\bin\ruby.exe'
+    - '%ProgramFiles%\Ruby*\bin\ruby.exe'
+    - '%LOCALAPPDATA%\Programs\Ruby*\bin\ruby.exe'
+    - '%USERPROFILE%\scoop\apps\ruby\current\bin\ruby.exe'
+  managedBin: bin
+
+version:
+  fallback: '4.0.10-1'
+  list:
+    - type: githubRelease
+      api: 'https://api.github.com/repos/oneclick/rubyinstaller2/releases?per_page=100'
+      assetPattern: '^rubyinstaller-(\d+\.\d+\.\d+-\d+)-x64\.7z$'
+      downloadUrl: '{{mirror}}/download/{{tag}}/{{asset}}'
+  sources:
+    - type: githubRelease
+      api: 'https://api.github.com/repos/oneclick/rubyinstaller2/releases/latest'
+      assetPattern: '^rubyinstaller-(\d+\.\d+\.\d+-\d+)-x64\.7z$'
+      downloadUrl: '{{mirror}}/download/{{tag}}/{{asset}}'
+
+artifacts:
+  user:
+    fileName: 'rubyinstaller-{{version}}-x64.7z'
+    url: '{{mirror}}/download/RubyInstaller-{{version}}/{{fileName}}'
+
+install:
+  user:
+    mode: portable
+
+addons:
+  - id: devkit
+    name: MSYS2 开发工具链
+    default: false
+    script: |
+      $ErrorActionPreference = 'Stop'
+      $installDir = $env:DTC_TOOL_INSTALL_DIR
+      if (-not $installDir) { throw '缺少安装目录' }
+      $root = Split-Path -Parent $installDir
+      $shared = Join-Path $root '.shared\msys64'
+      if (Test-Path -LiteralPath (Join-Path $shared 'usr\bin\msys-2.0.dll')) {
+        [Environment]::SetEnvironmentVariable('MSYS2_PATH', $shared, 'User')
+        Write-Output "复用已有 MSYS2：$shared"
+        exit 0
+      }
+      $existing = [Environment]::GetEnvironmentVariable('MSYS2_PATH', 'User')
+      if ($existing -and (Test-Path -LiteralPath (Join-Path $existing 'usr\bin\msys-2.0.dll'))) {
+        Write-Output "使用已配置的 MSYS2：$existing"
+        exit 0
+      }
+      $msys = Join-Path $installDir 'msys64'
+      if (-not (Test-Path -LiteralPath (Join-Path $msys 'usr\bin\msys-2.0.dll'))) {
+        & (Join-Path $installDir 'bin\ridk.cmd') install 1 3
+        if ($LASTEXITCODE -ne 0) { throw "ridk 安装失败，退出码 $LASTEXITCODE" }
+      }
+      if (-not (Test-Path -LiteralPath (Join-Path $msys 'usr\bin\msys-2.0.dll'))) {
+        Write-Output '检测到系统中已有的 MSYS2，已直接使用，跳过共享迁移'
+        exit 0
+      }
+      New-Item -ItemType Directory -Force -Path (Split-Path -Parent $shared) | Out-Null
+      if (Test-Path -LiteralPath $shared) { Remove-Item -LiteralPath $shared -Recurse -Force }
+      try {
+        Move-Item -LiteralPath $msys -Destination $shared
+      } catch {
+        Write-Output "无法迁移 MSYS2，将保留在当前版本目录：$($_.Exception.Message)"
+        [Environment]::SetEnvironmentVariable('MSYS2_PATH', $msys, 'User')
+        exit 0
+      }
+      [Environment]::SetEnvironmentVariable('MSYS2_PATH', $shared, 'User')
+      Write-Output "MSYS2 已安装到 $shared"
+
+uninstall:
+  envKeys:
+    - MSYS2_PATH
+
+warnings:
+  - 安装后需新开终端使 PATH 生效。
+  - 编译原生扩展需勾选“MSYS2 开发工具链”，或稍后在 Ruby 目录执行 ridk install 1 3；MSYS2 体积较大，首次安装耗时较长。
+  - 国内 gem 源可执行：gem sources --add https://gems.ruby-china.com/ --remove https://rubygems.org/
+
+mirrors:
+  - id: ghproxy
+    name: 'GitHub 加速（gh-proxy）'
+    baseUrl: 'https://gh-proxy.com/https://github.com/oneclick/rubyinstaller2/releases'
+  - id: official
+    name: 'GitHub 官方'
+    baseUrl: 'https://github.com/oneclick/rubyinstaller2/releases'
+
+defaultMirror: ghproxy

@@ -21,15 +21,14 @@ Windows 桌面端的开发者工具链助手：检测本机环境，安装与升
 | 类别 | 工具 |
 | --- | --- |
 | 开发环境 | Node.js、Flutter、Godot、Dev-C++ |
-| 语言 SDK | Python、JDK、Go、Rust、MinGW-w64、rbenv、PHP、.NET SDK、Dart |
+| 语言 SDK | Python、JDK、Go、Rust、Ruby、MinGW-w64、PHP、.NET SDK、Dart |
 | 编辑器 | Visual Studio Code、Cursor、Sublime Text、IntelliJ IDEA、PyCharm、Zed、Neovim、Eclipse、TRAE CN |
 
-安装方式按工具配置为以下四类：
+安装方式按工具配置为以下三类：
 
 | 模式 | 说明 |
 | --- | --- |
 | `portable` | 解压官方压缩包到受管目录，通过 `current` 目录联接与 PATH 暴露命令 |
-| `portable-system` | 解压到系统目录（需 UAC），同样维护 `current` 联接 |
 | `installer` | 运行官方安装包静默安装（MSI 使用 `msiexec /qn`） |
 | `manager` | 交由工具自身管理器处理（当前支持 rustup） |
 

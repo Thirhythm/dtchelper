@@ -39,15 +39,10 @@ artifacts:
   user:
     fileName: 'ninja-win.zip'
     url: '{{mirror}}/v{{version}}/{{fileName}}'
-  system:
-    fileName: 'ninja-win.zip'
-    url: '{{mirror}}/v{{version}}/{{fileName}}'
 
 install:
   user:
     mode: portable
-  system:
-    mode: portable-system
 
 mirrors:
   - id: official

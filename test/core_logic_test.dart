@@ -121,9 +121,11 @@ steps:
       isEmpty,
       reason: ToolRegistry.issues.map((issue) => issue.toString()).join('\n'),
     );
-    expect(ToolRegistry.tools.length, 34);
-    expect(ToolRegistry.byId('rbenv'), isNotNull);
+    expect(ToolRegistry.tools.length, 36);
+    expect(ToolRegistry.byId('ruby'), isNotNull);
     expect(ToolRegistry.byId('godot'), isNotNull);
+    expect(ToolRegistry.byId('visualstudio'), isNotNull);
+    expect(ToolRegistry.byId('visualstudio-2022'), isNotNull);
     expect(ToolRegistry.byId('flutter'), isNotNull);
     expect(ToolRegistry.byId('node'), isNotNull);
     expect(ToolRegistry.byId('cursor'), isNotNull);
@@ -136,12 +138,14 @@ steps:
     expect(ToolRegistry.byId('dev-cpp'), isNotNull);
   });
 
-  test('rbenv 通过安装脚本安装并提供自定义卸载', () {
-    final rbenv = ToolRegistry.byId('rbenv')!;
-    expect(rbenv.installFor(InstallScope.user)?.mode, InstallMode.installer);
-    expect(rbenv.supportsVersionInput, isFalse);
-    expect(rbenv.uninstall?.script, isNotEmpty);
-    expect(rbenv.uninstall?.envKeys, contains('RBENV_ROOT'));
+  test('Ruby 采用便携解压安装并提供 MSYS2 附加组件', () {
+    final ruby = ToolRegistry.byId('ruby')!;
+    expect(ruby.installFor(InstallScope.user)?.mode, InstallMode.portable);
+    expect(ruby.managedBinRelative, 'bin');
+    expect(ruby.hasVersionList, isTrue);
+    final devkit = ruby.addons.firstWhere((addon) => addon.id == 'devkit');
+    expect(devkit.isScript, isTrue);
+    expect(devkit.target, isNull);
   });
 
   test('Godot 提供导出模板附加项', () {

@@ -142,7 +142,7 @@ class ArtifactConfig {
 }
 
 /// 安装方式。
-enum InstallMode { portable, portableSystem, installer, manager }
+enum InstallMode { portable, installer, manager }
 
 /// 安装器类工具的卸载配置。
 class UninstallSpec {
@@ -192,16 +192,17 @@ class ToolExtension {
   final List<String> languages;
 }
 
-/// 安装时可选的附加组件（如 Godot 导出模板）。
+/// 安装时可选的附加组件（如 Godot 导出模板、Ruby 的 MSYS2 工具链）。
 class ToolAddon {
   const ToolAddon({
     required this.id,
     required this.name,
-    required this.url,
-    required this.target,
     this.defaultEnabled = false,
+    this.url,
     this.fileName,
+    this.target,
     this.stripRoot,
+    this.script,
   });
 
   /// 附加组件标识。
@@ -213,17 +214,23 @@ class ToolAddon {
   /// 是否默认勾选。
   final bool defaultEnabled;
 
-  /// 下载地址模板，支持 {{mirror}} 与版本变量。
-  final String url;
+  /// 下载地址模板，支持 {{mirror}} 与版本变量；脚本型组件可为空。
+  final String? url;
 
   /// 下载文件名模板；为空时取地址中的文件名。
   final String? fileName;
 
-  /// 解压后复制到的目标目录模板，支持 %ENV% 与版本变量。
-  final String target;
+  /// 解压后复制到的目标目录模板，支持 %ENV% 与版本变量；脚本型组件可为空。
+  final String? target;
 
   /// 解压后仅复制该子目录的内容；为空表示复制整个解压结果。
   final String? stripRoot;
+
+  /// 安装完成后执行的 PowerShell 脚本；声明后不再下载解压。
+  final String? script;
+
+  /// 是否为脚本型附加组件。
+  bool get isScript => script != null && script!.trim().isNotEmpty;
 }
 
 /// 桌面快捷方式配置；声明后该工具视为桌面程序。

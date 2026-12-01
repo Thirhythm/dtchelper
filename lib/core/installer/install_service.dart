@@ -162,15 +162,6 @@ class InstallService {
       case InstallMode.portable:
         await _installPortable(request, version, destination!, action, context);
         break;
-      case InstallMode.portableSystem:
-        await _installPortableSystem(
-          request,
-          version,
-          destination!,
-          action,
-          context,
-        );
-        break;
       case InstallMode.installer:
         await _runInstaller(request, version, destination!, action, context);
         break;
@@ -434,100 +425,6 @@ class InstallService {
 
     await _verify(tool, p.join(binDir, tool.executable), binDir, context);
     context.success('${tool.name} $version 已安装到 ${versionDir.path}');
-  }
-
-  /// 系统级便携安装：解压到 Program Files 并写入机器 PATH。
-  Future<void> _installPortableSystem(
-    InstallRequest request,
-    String version,
-    File archive,
-    InstallActionConfig action,
-    TaskContext context,
-  ) async {
-    final tool = request.tool;
-    final staging = Directory(
-      p.join(
-        DataPaths.tempDir,
-        '${tool.id}_sys_${DateTime.now().millisecondsSinceEpoch}',
-      ),
-    );
-
-    try {
-      context.progress(0.8, '解压安装包');
-      await staging.create(recursive: true);
-      final root = await extractor.extract(archive, staging);
-      context.checkCanceled();
-
-      final parent = _systemToolchainsDir(tool.id);
-      final target = p.join(parent, _versionDirName(version));
-      final currentDir = _systemToolCurrentDir(tool.id);
-      final binDir = p.join(currentDir, tool.managedBinRelative);
-      final variables = _installVariables(
-        tool,
-        request.mirror,
-        version,
-        currentDir,
-      );
-
-      final extra = StringBuffer();
-      final configFile = action.configFile;
-      if (configFile != null) {
-        final from = renderTemplate(configFile.from, variables);
-        final to = renderTemplate(configFile.to, variables);
-        extra.writeln('''
-if ((Test-Path -LiteralPath (Join-Path \$target ${ProcessRunner.psQuote(from)})) -and -not (Test-Path -LiteralPath (Join-Path \$target ${ProcessRunner.psQuote(to)}))) {
-  Copy-Item -LiteralPath (Join-Path \$target ${ProcessRunner.psQuote(from)}) -Destination (Join-Path \$target ${ProcessRunner.psQuote(to)}) -Force
-}
-''');
-      }
-      for (final entry in action.env.entries) {
-        final value = renderTemplate(entry.value, variables);
-        extra.writeln(
-          "[Environment]::SetEnvironmentVariable(${ProcessRunner.psQuote(entry.key)}, "
-          '${ProcessRunner.psQuote(value)}, \'Machine\')',
-        );
-      }
-
-      final script =
-          '''
-\$ErrorActionPreference = 'Stop'
-\$parent = ${ProcessRunner.psQuote(parent)}
-\$target = ${ProcessRunner.psQuote(target)}
-\$current = ${ProcessRunner.psQuote(currentDir)}
-\$source = ${ProcessRunner.psQuote(root)}
-New-Item -ItemType Directory -Force -Path \$parent | Out-Null
-if (Test-Path -LiteralPath \$target) { Remove-Item -LiteralPath \$target -Recurse -Force }
-New-Item -ItemType Directory -Force -Path \$target | Out-Null
-Copy-Item -Path (Join-Path \$source '*') -Destination \$target -Recurse -Force
-if (Test-Path -LiteralPath \$current) {
-  try { Remove-Item -LiteralPath \$current -Force -ErrorAction Stop } catch { Remove-Item -LiteralPath \$current -Recurse -Force }
-}
-Get-ChildItem -LiteralPath \$parent -Directory | Where-Object { \$_.FullName -ne \$target -and \$_.Name -ne 'current' } | Remove-Item -Recurse -Force
-New-Item -ItemType Junction -Path \$current -Target \$target | Out-Null
-$extra
-\$binDir = ${ProcessRunner.psQuote(binDir)}
-\$prefix = ${ProcessRunner.psQuote(parent)}.ToLower()
-\$entries = @([Environment]::GetEnvironmentVariable('Path', 'Machine') -split ';' | Where-Object { \$_ -and \$_.Trim() -ne '' -and -not \$_.Trim().ToLower().StartsWith(\$prefix) })
-\$newPath = (@(\$binDir) + \$entries) -join ';'
-[Environment]::SetEnvironmentVariable('Path', \$newPath, 'Machine')
-''';
-
-      context.progress(0.9, '写入系统目录（需要管理员权限）');
-      final code = await Elevation.runPowerShell(
-        script,
-        timeout: const Duration(minutes: 20),
-      );
-      if (code != 0) {
-        throw Exception('系统级安装失败，退出码 $code');
-      }
-
-      await _verify(tool, p.join(binDir, tool.executable), binDir, context);
-      context.success('${tool.name} $version 已安装到 $target');
-    } finally {
-      try {
-        if (await staging.exists()) await staging.delete(recursive: true);
-      } catch (_) {}
-    }
   }
 
   Future<void> _runInstaller(
@@ -802,7 +699,8 @@ if (\$p.ExitCode -ne 0) { exit \$p.ExitCode }
     await for (final entity in toolDir.list()) {
       if (entity is! Directory) continue;
       final name = p.basename(entity.path);
-      if (name == 'current' || name.startsWith('.staging_')) continue;
+      // current、临时目录及 .shared 等共享目录不是版本目录，保留。
+      if (name == 'current' || name.startsWith('.')) continue;
       if (p.equals(entity.path, keep.path)) continue;
       try {
         await entity.delete(recursive: true);

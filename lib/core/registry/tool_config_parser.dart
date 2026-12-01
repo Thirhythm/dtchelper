@@ -432,7 +432,7 @@ class ToolConfigParser {
       final mode = _installMode(modeText);
       if (mode == null) {
         errors.add(
-          '$context.mode 不受支持：$modeText（可选 portable/portable-system/installer/manager）',
+          '$context.mode 不受支持：$modeText（可选 portable/installer/manager）',
         );
         continue;
       }
@@ -507,9 +507,6 @@ class ToolConfigParser {
     switch (value) {
       case 'portable':
         return InstallMode.portable;
-      case 'portable-system':
-      case 'portableSystem':
-        return InstallMode.portableSystem;
       case 'installer':
         return InstallMode.installer;
       case 'manager':
@@ -624,15 +621,21 @@ class ToolConfigParser {
       final id = YamlValue.text(map['id']) ?? '';
       final url = YamlValue.text(map['url']);
       final target = YamlValue.text(map['target']);
-      if (id.isEmpty) errors.add('addons 项缺少 id');
-      if (url == null || url.isEmpty) errors.add('addons.$id 缺少 url');
-      if (target == null || target.isEmpty) errors.add('addons.$id 缺少 target');
-      if (id.isEmpty ||
-          url == null ||
-          url.isEmpty ||
-          target == null ||
-          target.isEmpty) {
+      final script = YamlValue.text(map['script']);
+      if (id.isEmpty) {
+        errors.add('addons 项缺少 id');
         continue;
+      }
+      final hasScript = script != null && script.trim().isNotEmpty;
+      if (!hasScript) {
+        final missing = <String>[
+          if (url == null || url.isEmpty) 'url',
+          if (target == null || target.isEmpty) 'target',
+        ];
+        if (missing.isNotEmpty) {
+          errors.add('addons.$id 缺少 ${missing.join('、')}');
+          continue;
+        }
       }
       result.add(
         ToolAddon(
@@ -643,6 +646,7 @@ class ToolConfigParser {
           fileName: YamlValue.text(map['fileName']),
           target: target,
           stripRoot: YamlValue.text(map['stripRoot']),
+          script: hasScript ? script : null,
         ),
       );
     }

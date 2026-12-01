@@ -1,0 +1,64 @@
+schema: 1
+id: visualstudio-2022
+order: 111
+name: Visual Studio 2022
+description: 上一代长期维护版本，默认包含 .NET、C++ 与 Web 开发工作负载
+category: editor
+icon: https://svgl.app/library/visual-studio.svg
+homepage: https://visualstudio.microsoft.com/vs/older-downloads/
+
+detect:
+  executable: devenv.exe
+  skipVersion: true
+  knownPaths:
+    - '%ProgramFiles%\Microsoft Visual Studio\2022\*\Common7\IDE\devenv.exe'
+  managedBin: ''
+
+version:
+  fallback: '17.14.45'
+  sources:
+    - type: json
+      urls:
+        - 'https://aka.ms/vs/17/release/channel'
+      output: info.productDisplayVersion
+
+allowVersionInput: false
+
+artifacts:
+  system:
+    fileName: 'vs_Community.exe'
+    url: '{{mirror}}/vs_Community.exe'
+
+install:
+  system:
+    mode: installer
+    executable: installer
+    args:
+      - '--quiet'
+      - '--wait'
+      - '--norestart'
+      - '--nocache'
+      - '--installPath'
+      - 'C:\Program Files\Microsoft Visual Studio\2022\Community'
+      - '--add'
+      - 'Microsoft.VisualStudio.Workload.ManagedDesktop'
+      - '--add'
+      - 'Microsoft.VisualStudio.Workload.NativeDesktop'
+      - '--add'
+      - 'Microsoft.VisualStudio.Workload.NetWeb'
+
+uninstall:
+  displayName: 'Visual Studio Community 2022'
+  args: ['--quiet', '--norestart']
+
+warnings:
+  - 引导程序约 4 MB，工作负载组件由微软 CDN 在线下载（数 GB），耗时取决于网络
+  - 系统级安装需要管理员权限，请在 UAC 窗口确认
+
+mirrors:
+  - id: official
+    name: '微软官方 CDN'
+    baseUrl: 'https://aka.ms/vs/17/release'
+    note: '使用官方引导程序在线安装，暂无国内镜像'
+
+defaultMirror: official
