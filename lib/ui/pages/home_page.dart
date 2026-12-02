@@ -39,7 +39,7 @@ class HomePage extends ConsumerWidget {
           ? _EmptyState(onInstall: onOpenInstall)
           : SingleChildScrollView(
               padding: const EdgeInsets.only(top: 8, bottom: 24),
-              child: ToolGroupList(infos: infos),
+              child: ToolGroupList(infos: infos, scope: 'home'),
             ),
     );
   }

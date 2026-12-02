@@ -65,6 +65,7 @@ class VersionSource {
     this.assetPattern,
     this.downloadUrl,
     this.downloadField,
+    this.downloadMatch,
     this.value,
     this.childUrl,
     this.childRoot,
@@ -101,6 +102,9 @@ class VersionSource {
 
   /// json 类型中下载地址所在的字段路径。
   final String? downloadField;
+
+  /// 当 [downloadField] 指向数组时，用该正则从数组项中挑选下载地址。
+  final String? downloadMatch;
 
   /// constant 类型直接返回的版本。
   final String? value;

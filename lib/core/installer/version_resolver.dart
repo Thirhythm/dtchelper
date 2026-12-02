@@ -150,9 +150,10 @@ class VersionResolver {
           final raw = outputPath.isEmpty ? item : _path(item, outputPath);
           final value = _strip(raw?.toString().trim() ?? '', source);
           if (value.isEmpty) continue;
-          entries.add(
-            VersionEntry(value, downloadUrl: _downloadField(item, source)),
-          );
+          final downloadUrl = _downloadField(item, source);
+          // 声明了下载字段但该版本没有匹配的安装包时跳过，避免列出不可安装的版本。
+          if (source.downloadField != null && downloadUrl == null) continue;
+          entries.add(VersionEntry(value, downloadUrl: downloadUrl));
         }
       } catch (_) {
         continue;
@@ -437,6 +438,11 @@ class VersionResolver {
             .where(
               (item) =>
                   source.filters.every((filter) => _matches(item, filter)),
+            )
+            .where(
+              (item) =>
+                  source.downloadField == null ||
+                  _downloadField(item, source) != null,
             )
             .toList();
         if (filtered.isEmpty) continue;
@@ -729,8 +735,23 @@ class VersionResolver {
   static String? _downloadField(Object? item, VersionSource source) {
     final field = source.downloadField;
     if (field == null || field.isEmpty) return null;
-    final value = _path(item, field)?.toString().trim() ?? '';
-    return value.isEmpty ? null : value;
+    final value = _path(item, field);
+    if (value is List) {
+      final match = source.downloadMatch;
+      if (match == null || match.isEmpty) return null;
+      final pattern = RegExp(match, multiLine: true);
+      for (final entry in value) {
+        final candidates = entry is Map
+            ? entry.values.map((value) => value?.toString() ?? '')
+            : <String>[entry?.toString() ?? ''];
+        for (final candidate in candidates) {
+          if (pattern.hasMatch(candidate)) return candidate;
+        }
+      }
+      return null;
+    }
+    final text = value?.toString().trim() ?? '';
+    return text.isEmpty ? null : text;
   }
 
   static Object? _path(Object? value, String path) {

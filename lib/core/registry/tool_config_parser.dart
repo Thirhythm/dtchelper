@@ -381,6 +381,7 @@ class ToolConfigParser {
       assetPattern: assetPattern,
       downloadUrl: downloadUrl,
       downloadField: YamlValue.text(map['download']),
+      downloadMatch: YamlValue.text(map['downloadMatch']),
       value: constant,
       childUrl: childUrl,
       childRoot: childRoot,

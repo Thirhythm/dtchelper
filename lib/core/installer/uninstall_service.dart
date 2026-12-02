@@ -432,7 +432,17 @@ if (Test-Path -LiteralPath \$base) { Remove-Item -LiteralPath \$base -Recurse -F
 
     for (final entry in tool.mirrorEnv.entries) {
       final value = await environment.getVariable(entry.key, InstallScope.user);
-      if (value == null || value.trim() != entry.value.trim()) continue;
+      if (value == null) continue;
+      // 与安装时一致地按各镜像渲染模板，兼容带 {{mirror}} 的声明。
+      final candidates = <String>{
+        entry.value.trim(),
+        for (final mirror in tool.mirrors)
+          renderTemplate(entry.value, {
+            ...tool.builtinVariables,
+            'mirror': PathUtils.trimUrl(mirror.baseUrl),
+          }).trim(),
+      };
+      if (!candidates.contains(value.trim())) continue;
       await environment.removeVariable(entry.key, InstallScope.user);
       context.log('已删除用户环境变量 ${entry.key}');
     }

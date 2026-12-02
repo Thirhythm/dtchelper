@@ -88,7 +88,82 @@ extensions:
   - id: ms-vscode.cpptools
     name: C/C++ 扩展
     default: true
-    languages: [mingw]
+    languages: [mingw, dev-cpp]
+  - id: Dart-Code.flutter
+    name: Flutter 扩展
+    default: true
+    languages: [flutter]
+  - id: fwcd.kotlin
+    name: Kotlin 语言支持
+    default: true
+    languages: [kotlin]
+  - id: shopify.ruby-lsp
+    name: Ruby 语言支持
+    default: true
+    languages: [ruby]
+  - id: msjsdiag.vscode-react-native
+    name: React Native 工具
+    default: true
+    languages: [react-native]
+  - id: vmware.vscode-spring-boot
+    name: Spring Boot 扩展
+    default: true
+    languages: [spring-boot]
+  - id: vscjava.vscode-maven
+    name: Maven 项目管理
+    default: true
+    languages: [maven]
+  - id: vscjava.vscode-gradle
+    name: Gradle 项目管理
+    default: true
+    languages: [gradle]
+  - id: hashicorp.terraform
+    name: Terraform 语言支持
+    default: true
+    languages: [terraform]
+  - id: geequlim.godot-tools
+    name: Godot 工具
+    default: true
+    languages: [godot]
+  - id: visualstudiotoolsforunity.vstuc
+    name: Unity 工具
+    default: true
+    languages: [unity-hub]
+  - id: ms-vscode.cmake-tools
+    name: CMake 工具
+    default: true
+    languages: [cmake]
+  - id: ms-vscode.powershell
+    name: PowerShell 扩展
+    default: true
+    languages: [powershell]
+  - id: denoland.vscode-deno
+    name: Deno 语言支持
+    default: true
+    languages: [deno]
+  - id: oven.bun-vscode
+    name: Bun 语言支持
+    default: true
+    languages: [bun]
+  - id: tauri-apps.tauri-vscode
+    name: Tauri 工具
+    default: true
+    languages: [tauri]
+  - id: eamodio.gitlens
+    name: GitLens
+    languages: [git]
+  - id: dbaeumer.vscode-eslint
+    name: ESLint 代码检查
+    languages: [node, electron]
+  - id: cweijan.vscode-postgresql-client2
+    name: PostgreSQL 数据库客户端
+    languages: [postgresql]
+  - id: cweijan.vscode-mysql-client2
+    name: MySQL / MariaDB 客户端
+    languages: [mariadb]
+  - id: cweijan.vscode-redis-client
+    name: Redis 客户端
+    languages: [redis]
 localeFile: '%APPDATA%\Code\argv.json'
 
 mirrors:

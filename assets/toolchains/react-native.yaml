@@ -6,7 +6,9 @@ description: 使用 React 构建 iOS / Android 原生应用的框架
 category: framework
 homepage: https://reactnative.dev/
 
-requires: node
+requires:
+  - node
+  - jdk
 
 detect:
   executable: react-native.cmd

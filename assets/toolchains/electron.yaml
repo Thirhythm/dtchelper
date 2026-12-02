@@ -63,6 +63,9 @@ uninstall:
 warnings:
   - 需要先安装 Node.js（含 npm），通过 npm 全局安装
 
+mirrorEnv:
+  ELECTRON_MIRROR: 'https://npmmirror.com/mirrors/electron/'
+
 mirrors:
   - id: npmmirror
     name: 'npmmirror 淘宝源'

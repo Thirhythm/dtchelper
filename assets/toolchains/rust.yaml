@@ -7,6 +7,9 @@ category: runtime
 icon: https://svgl.app/library/rust.svg
 homepage: https://www.rust-lang.org/
 
+requires:
+  - visualstudio-2022
+
 detect:
   executable: rustc.exe
   versionArgs: ["--version"]
@@ -66,8 +69,86 @@ install:
       RUSTUP_UPDATE_ROOT: '{{mirror}}/rustup'
     baseDir: '%ProgramData%\dtcHelper\rust'
 
+mirrorEnv:
+  RUSTUP_DIST_SERVER: '{{mirror}}'
+  RUSTUP_UPDATE_ROOT: '{{mirror}}/rustup'
+
+addons:
+  - id: cargo-mirror
+    name: Cargo 依赖镜像
+    default: true
+    script: |
+      $ErrorActionPreference = 'Stop'
+      $mirror = '{{mirror}}'
+      $sparse = ''
+      if ($mirror -match 'rsproxy\.cn') {
+        $sparse = 'sparse+https://rsproxy.cn/index/'
+      } elseif ($mirror -match 'tuna') {
+        $sparse = 'sparse+https://mirrors.tuna.tsinghua.edu.cn/crates.io-index/'
+      }
+      if (-not $sparse) {
+        Write-Output '当前下载源为官方源，跳过 cargo 镜像配置'
+        exit 0
+      }
+      $cargoHome = $env:CARGO_HOME
+      if (-not $cargoHome -or -not (Test-Path -LiteralPath $cargoHome)) {
+        $systemCargo = Join-Path $env:ProgramData 'dtcHelper\rust\cargo'
+        if (Test-Path -LiteralPath $systemCargo) {
+          $cargoHome = $systemCargo
+        } else {
+          $cargoHome = Join-Path $env:USERPROFILE '.cargo'
+        }
+      }
+      New-Item -ItemType Directory -Force -Path $cargoHome | Out-Null
+      $config = Join-Path $cargoHome 'config.toml'
+      $existing = ''
+      if (Test-Path -LiteralPath $config) {
+        $existing = Get-Content -LiteralPath $config -Raw
+      }
+      if ($existing -match 'replace-with' -or $existing -match '\[source\.crates-io\]') {
+        Write-Output "已存在 cargo 源配置，跳过：$config"
+        exit 0
+      }
+      $block = @"
+
+      # Added by dtcHelper
+      [source.crates-io]
+      replace-with = "dtc-mirror"
+
+      [source.dtc-mirror]
+      registry = "$sparse"
+      "@
+      [IO.File]::AppendAllText($config, $block, [Text.UTF8Encoding]::new($false))
+      Write-Output "已写入 cargo 镜像配置：$config"
+
+  - id: components
+    name: Rust 常用组件
+    default: true
+    script: |
+      $ErrorActionPreference = 'Stop'
+      $userRustup = Join-Path $env:USERPROFILE '.cargo\bin\rustup.exe'
+      $systemBase = Join-Path $env:ProgramData 'dtcHelper\rust'
+      $systemRustup = Join-Path $systemBase 'cargo\bin\rustup.exe'
+      $rustup = $null
+      if (Test-Path -LiteralPath $userRustup) {
+        $rustup = $userRustup
+      } elseif (Test-Path -LiteralPath $systemRustup) {
+        $rustup = $systemRustup
+        $env:RUSTUP_HOME = Join-Path $systemBase 'rustup'
+        $env:CARGO_HOME = Join-Path $systemBase 'cargo'
+      }
+      if (-not $rustup) { throw '未找到 rustup.exe，请确认 Rust 已安装' }
+      $mirror = '{{mirror}}'
+      if ($mirror) {
+        $env:RUSTUP_DIST_SERVER = $mirror
+        $env:RUSTUP_UPDATE_ROOT = "$mirror/rustup"
+      }
+      & $rustup component add rust-src rust-analyzer llvm-tools
+      if ($LASTEXITCODE -ne 0) { throw "组件安装失败，退出码 $LASTEXITCODE" }
+
 warnings:
-  - Rust 编译需要 MSVC 链接器，请另行安装 Visual Studio Build Tools
+  - 默认使用 MSVC 工具链，需 Visual Studio 的“使用 C++ 的桌面开发”工作负载；可在安装对话框中勾选 Visual Studio 2022 依赖一并安装。
+  - 组件与 Cargo 镜像默认勾选，安装耗时取决于网络。
 
 mirrors:
   - id: rsproxy

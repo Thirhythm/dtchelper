@@ -54,7 +54,12 @@ class AddonInstaller {
               : null;
       if (fileName != null) addonVariables['fileName'] = fileName;
       if (addon.isScript) {
-        await _runScript(addon, addonVariables, context, base);
+        try {
+          await _runScript(addon, addonVariables, context, base);
+        } catch (error) {
+          if (context.isCanceled) rethrow;
+          context.warning('${addon.name} 安装失败：$error');
+        }
         continue;
       }
       final url = renderTemplate(addon.url!, addonVariables);

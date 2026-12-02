@@ -59,7 +59,7 @@ class _InstallToolDialogState extends ConsumerState<InstallToolDialog> {
     _configureEnv = settings.configureMirrorEnv;
     _createDesktopShortcut = _tool.shortcut?.desktop ?? false;
     _extensions = {
-      for (final extension in _tool.extensions)
+      for (final extension in _extensionsForInstall(_tool))
         if (extension.defaultEnabled) extension.id,
     };
     _addons = {
@@ -85,7 +85,8 @@ class _InstallToolDialogState extends ConsumerState<InstallToolDialog> {
         if (!installed.contains(id) && ToolRegistry.byId(id) != null)
           _DependencyOption(ToolRegistry.byId(id)!)
             ..extensions = {
-              for (final extension in ToolRegistry.byId(id)!.extensions)
+              for (final extension
+                  in _extensionsForInstall(ToolRegistry.byId(id)!))
                 if (extension.defaultEnabled) extension.id,
             },
     ];
@@ -114,22 +115,27 @@ class _InstallToolDialogState extends ConsumerState<InstallToolDialog> {
   bool _isLanguagePack(ToolExtension extension) =>
       extension.locale?.isNotEmpty ?? false;
 
-  bool _isEditorInstalled(ToolDefinition editor) =>
-      ref.read(toolchainsProvider).infoFor(editor.id)?.isInstalled ?? false;
+  /// 安装编辑器时只提供语言包；安装其他工具时提供该工具对应的扩展。
+  List<ToolExtension> _extensionsForInstall(ToolDefinition tool) {
+    if (!tool.isEditor) return tool.extensions;
+    return [
+      for (final extension in tool.extensions)
+        if (_isLanguagePack(extension)) extension,
+    ];
+  }
 
   Set<String> _defaultEditorExtensions(ToolDefinition editor) => {
         for (final extension in _editorExtensionOptions(editor))
           if (extension.defaultEnabled) extension.id,
       };
 
-  /// 编辑器已安装时不再提供语言包，避免重复安装与改写配置。
-  List<ToolExtension> _editorExtensionOptions(ToolDefinition editor) {
-    final installed = _isEditorInstalled(editor);
-    return [
-      for (final extension in editor.extensionsFor(_tool.id))
-        if (!(installed && _isLanguagePack(extension))) extension,
-    ];
-  }
+  /// 当前工具对应的编辑器扩展（不含语言包）。
+  List<ToolExtension> _editorExtensionOptions(ToolDefinition editor) => [
+        for (final extension in editor.extensions)
+          if (!_isLanguagePack(extension) &&
+              extension.languages.contains(_tool.id))
+            extension,
+      ];
 
   bool _editorInstalled(List<ToolchainInfo> infos, ToolDefinition editor) {
     for (final info in infos) {
@@ -461,7 +467,7 @@ class _InstallToolDialogState extends ConsumerState<InstallToolDialog> {
                               ),
                             ),
                           ],
-                          if (dependency.tool.extensions.isNotEmpty) ...[
+                          if (_extensionsForInstall(dependency.tool).isNotEmpty) ...[
                             const SizedBox(height: 8),
                             Text(
                               '${dependency.tool.name} 扩展',
@@ -471,7 +477,8 @@ class _InstallToolDialogState extends ConsumerState<InstallToolDialog> {
                               ),
                             ),
                             const SizedBox(height: 4),
-                            for (final extension in dependency.tool.extensions)
+                            for (final extension
+                                in _extensionsForInstall(dependency.tool))
                               Checkbox(
                                 checked:
                                     dependency.extensions.contains(extension.id),
@@ -565,11 +572,11 @@ class _InstallToolDialogState extends ConsumerState<InstallToolDialog> {
                     content: Text(addon.name),
                   ),
               ],
-              if (_tool.extensions.isNotEmpty) ...[
+              if (_extensionsForInstall(_tool).isNotEmpty) ...[
                 const SizedBox(height: 16),
-                const Text('附加组件'),
+                const Text('语言包'),
                 const SizedBox(height: 6),
-                for (final extension in _tool.extensions)
+                for (final extension in _extensionsForInstall(_tool))
                   Checkbox(
                     checked: _extensions.contains(extension.id),
                     onChanged: (value) => setState(() {
@@ -666,6 +673,11 @@ class _InstallToolDialogState extends ConsumerState<InstallToolDialog> {
             tool: editor,
             scope: _scope,
             mirror: editor.defaultMirror,
+            extensions: [
+              for (final extension in editor.extensions)
+                if (_isLanguagePack(extension) && extension.defaultEnabled)
+                  extension.id,
+            ],
             createDesktopShortcut: editor.shortcut?.desktop ?? false,
           );
     }

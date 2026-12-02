@@ -64,10 +64,36 @@ install:
 uninstall:
   displayName: 'Microsoft .NET SDK'
 
+addons:
+  - id: nuget-mirror
+    name: 华为云 NuGet 镜像
+    default: true
+    script: |
+      $ErrorActionPreference = 'Stop'
+      $dotnet = Join-Path $env:DTC_TOOL_INSTALL_DIR 'dotnet.exe'
+      if (-not (Test-Path -LiteralPath $dotnet)) {
+        $command = Get-Command dotnet.exe -ErrorAction SilentlyContinue
+        if ($command) { $dotnet = $command.Source }
+      }
+      if (-not (Test-Path -LiteralPath $dotnet)) {
+        $fallback = Join-Path $env:ProgramFiles 'dotnet\dotnet.exe'
+        if (Test-Path -LiteralPath $fallback) { $dotnet = $fallback }
+      }
+      if (-not (Test-Path -LiteralPath $dotnet)) { throw '未找到 dotnet.exe' }
+      $config = Join-Path $env:APPDATA 'NuGet\NuGet.Config'
+      if ((Test-Path -LiteralPath $config) -and ((Get-Content -LiteralPath $config -Raw) -match 'huaweicloud')) {
+        Write-Output '已配置华为云 NuGet 镜像，跳过'
+        exit 0
+      }
+      & $dotnet nuget add source 'https://mirrors.huaweicloud.com/repository/nuget/v3/index.json' --name huaweicloud
+      if ($LASTEXITCODE -ne 0) { throw "NuGet 镜像配置失败，退出码 $LASTEXITCODE" }
+
 mirrors:
+  - id: huawei
+    name: '华为云镜像'
+    baseUrl: 'https://mirrors.huaweicloud.com/dotnet'
   - id: official
     name: '微软官方 CDN'
     baseUrl: 'https://builds.dotnet.microsoft.com/dotnet'
-    note: '暂无稳定国内镜像，使用官方 CDN'
 
-defaultMirror: official
+defaultMirror: huawei

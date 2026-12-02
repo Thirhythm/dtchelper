@@ -81,6 +81,22 @@ addons:
       [Environment]::SetEnvironmentVariable('MSYS2_PATH', $shared, 'User')
       Write-Output "MSYS2 已安装到 $shared"
 
+  - id: gem-mirror
+    name: RubyGems 国内镜像
+    default: true
+    script: |
+      $ErrorActionPreference = 'Stop'
+      $gem = Join-Path $env:DTC_TOOL_INSTALL_DIR 'bin\gem.cmd'
+      if (-not (Test-Path -LiteralPath $gem)) { throw '未找到 gem.cmd' }
+      $listing = & $gem sources --list 2>&1 | Out-String
+      if ($listing -match 'tuna\.tsinghua') {
+        Write-Output '已配置 RubyGems 国内镜像，跳过'
+        exit 0
+      }
+      & $gem sources --add https://mirrors.tuna.tsinghua.edu.cn/rubygems/ --remove https://rubygems.org/
+      if ($LASTEXITCODE -ne 0) { throw "RubyGems 源配置失败，退出码 $LASTEXITCODE" }
+      Write-Output '已切换到 RubyGems 国内镜像'
+
 uninstall:
   envKeys:
     - MSYS2_PATH

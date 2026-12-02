@@ -49,6 +49,9 @@ install:
   user:
     mode: portable
 
+mirrorEnv:
+  BUN_CONFIG_REGISTRY: 'https://registry.npmmirror.com'
+
 mirrors:
   - id: npmmirror
     name: 'npmmirror 镜像'

@@ -121,9 +121,10 @@ steps:
       isEmpty,
       reason: ToolRegistry.issues.map((issue) => issue.toString()).join('\n'),
     );
-    expect(ToolRegistry.tools.length, 46);
+    expect(ToolRegistry.tools.length, 47);
     expect(ToolRegistry.byId('ruby'), isNotNull);
     expect(ToolRegistry.byId('godot'), isNotNull);
+    expect(ToolRegistry.byId('android-studio'), isNotNull);
     expect(ToolRegistry.byId('visualstudio'), isNotNull);
     expect(ToolRegistry.byId('visualstudio-2022'), isNotNull);
     expect(ToolRegistry.byId('flutter'), isNotNull);

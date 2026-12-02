@@ -7,6 +7,9 @@ category: framework
 icon: https://svgl.app/library/flutter.svg
 homepage: https://flutter.dev/
 
+requires:
+  - git
+
 detect:
   executable: flutter.bat
   versionArgs: ["--version"]

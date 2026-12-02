@@ -1,0 +1,64 @@
+schema: 1
+id: android-studio
+order: 47
+name: Android Studio
+description: Google 官方 Android 开发 IDE，集成 SDK 管理与模拟器
+category: mobile
+icon: https://svgl.app/library/android-icon.svg
+homepage: https://developer.android.com/studio
+
+detect:
+  executable: studio64.exe
+  skipVersion: true
+  knownPaths:
+    - '%ProgramFiles%\Android Studio\bin\studio64.exe'
+    - '%LOCALAPPDATA%\Programs\Android Studio\bin\studio64.exe'
+    - '%LOCALAPPDATA%\JetBrains\Toolbox\apps\AndroidStudio\ch-*\*\bin\studio64.exe'
+  managedBin: bin
+
+version:
+  fallback: '2026.2.2.11'
+  list:
+    - type: json
+      urls:
+        - 'https://jb.gg/android-studio-releases-list.json'
+      root: content.item
+      filters:
+        - path: channel
+          matches: '^(Release|Patch)$'
+      output: version
+      # 官方包名带项目代号，无法由版本号推导，直接取清单中的 Windows zip 地址。
+      download: download
+      downloadMatch: '-windows\.zip$'
+  sources:
+    - type: json
+      urls:
+        - 'https://jb.gg/android-studio-releases-list.json'
+      root: content.item
+      filters:
+        - path: channel
+          matches: '^(Release|Patch)$'
+      output: version
+      order: first
+      download: download
+      downloadMatch: '-windows\.zip$'
+
+install:
+  user:
+    mode: portable
+
+shortcut:
+  name: Android Studio
+  target: studio64.exe
+
+warnings:
+  - 安装包约 1.5 GB，首次启动还需要下载 Android SDK 与模拟器
+  - 模拟器需要开启 Windows 虚拟化（Hyper-V / WHPX）
+
+mirrors:
+  - id: official
+    name: 'Google 官方 CDN'
+    baseUrl: 'https://edgedl.me.gvt1.com'
+    note: 'Android Studio 由 Google 官方 CDN 分发'
+
+defaultMirror: official

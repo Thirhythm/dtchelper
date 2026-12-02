@@ -58,7 +58,7 @@ extensions:
   - id: com.intellij.zh
     name: 中文语言包
     default: true
-    languages: [jdk]
+    languages: [jdk, kotlin, maven, gradle, spring-boot]
 
 mirrors:
   - id: official

@@ -199,7 +199,7 @@ class InstallService {
     }
 
     if (request.configureEnv && tool.mirrorEnv.isNotEmpty) {
-      await _configureMirrorEnvironment(tool, context);
+      await _configureMirrorEnvironment(tool, request.mirror, context);
     }
 
     for (final warning in tool.installWarnings) {
@@ -757,12 +757,18 @@ if (\$p.ExitCode -ne 0) { exit \$p.ExitCode }
 
   Future<void> _configureMirrorEnvironment(
     ToolDefinition tool,
+    MirrorOption mirror,
     TaskContext context,
   ) async {
     context.log('配置 ${tool.name} 国内镜像环境变量');
+    final variables = {
+      ...tool.builtinVariables,
+      'mirror': PathUtils.trimUrl(mirror.baseUrl),
+    };
     for (final entry in tool.mirrorEnv.entries) {
-      await environment.setVariable(entry.key, entry.value, InstallScope.user);
-      context.log('${entry.key}=${entry.value}');
+      final value = renderTemplate(entry.value, variables);
+      await environment.setVariable(entry.key, value, InstallScope.user);
+      context.log('${entry.key}=$value');
     }
   }
 

@@ -49,6 +49,35 @@ install:
     env:
       MAVEN_HOME: '{{installDir}}'
 
+addons:
+  - id: aliyun-mirror
+    name: 阿里云 Maven 镜像
+    default: true
+    script: |
+      $ErrorActionPreference = 'Stop'
+      $dir = Join-Path $env:USERPROFILE '.m2'
+      $file = Join-Path $dir 'settings.xml'
+      if (Test-Path -LiteralPath $file) {
+        Write-Output "已存在 Maven 配置，跳过：$file"
+        exit 0
+      }
+      New-Item -ItemType Directory -Force -Path $dir | Out-Null
+      $content = @'
+      <?xml version="1.0" encoding="UTF-8"?>
+      <settings xmlns="http://maven.apache.org/SETTINGS/1.0.0">
+        <mirrors>
+          <mirror>
+            <id>aliyun</id>
+            <name>Aliyun Public</name>
+            <url>https://maven.aliyun.com/repository/public</url>
+            <mirrorOf>central</mirrorOf>
+          </mirror>
+        </mirrors>
+      </settings>
+      '@
+      [IO.File]::WriteAllText($file, $content, [Text.UTF8Encoding]::new($false))
+      Write-Output "已写入 Maven 镜像配置：$file"
+
 warnings:
   - 需要先安装 JDK，并设置 JAVA_HOME
 

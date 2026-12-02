@@ -7,6 +7,9 @@ category: editor
 icon: https://svgl.app/library/eclipse.svg
 homepage: https://www.eclipse.org/downloads/
 
+requires:
+  - jdk
+
 detect:
   executable: eclipsec.exe
   versionArgs: ["-version"]
@@ -46,9 +49,15 @@ shortcut:
   target: eclipse.exe
 
 mirrors:
+  - id: tuna
+    name: '清华 TUNA'
+    baseUrl: 'https://mirrors.tuna.tsinghua.edu.cn/eclipse'
+  - id: nju
+    name: '南京大学'
+    baseUrl: 'https://mirrors.nju.edu.cn/eclipse'
   - id: official
     name: 'Eclipse 官方'
     baseUrl: 'https://download.eclipse.org'
     note: '国内下载速度可能较慢'
 
-defaultMirror: official
+defaultMirror: tuna

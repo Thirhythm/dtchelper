@@ -42,7 +42,7 @@ class InstallPage extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
             ],
-            ToolGroupList(infos: infos),
+            ToolGroupList(infos: infos, scope: 'install'),
             const SizedBox(height: 16),
             Expander(
               leading: const Icon(FluentIcons.page, size: 14),
