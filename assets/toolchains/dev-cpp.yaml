@@ -51,9 +51,11 @@ warnings:
   - Dev-C++ 安装程序固定安装到 Program Files，用户级安装同样会请求管理员授权
 
 mirrors:
+  - id: ghproxy
+    name: 'GitHub 加速（gh-proxy）'
+    baseUrl: 'https://gh-proxy.com/https://github.com'
   - id: official
     name: 'GitHub 官方'
     baseUrl: 'https://github.com'
-    note: '暂无国内镜像，网络受限时可能下载缓慢'
 
-defaultMirror: official
+defaultMirror: ghproxy
