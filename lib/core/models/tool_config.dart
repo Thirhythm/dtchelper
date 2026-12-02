@@ -5,7 +5,9 @@ enum ToolCategory {
   runtime('语言运行时'),
   buildTool('构建工具'),
   framework('开发框架'),
+  database('数据库与中间件'),
   gameEngine('游戏引擎'),
+  mobile('移动与小程序'),
   editor('编辑器与 IDE'),
   utility('效率工具');
 

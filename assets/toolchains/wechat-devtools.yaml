@@ -1,0 +1,51 @@
+schema: 1
+id: wechat-devtools
+order: 45
+name: 微信开发者工具
+description: 微信小程序与公众号开发调试工具
+category: mobile
+homepage: https://developers.weixin.qq.com/miniprogram/dev/devtools/download.html
+
+detect:
+  executable: 微信开发者工具.exe
+  skipVersion: true
+  knownPaths:
+    - '%ProgramFiles%\Tencent\微信开发者工具\微信开发者工具.exe'
+    - '%ProgramFiles(x86)%\Tencent\微信开发者工具\微信开发者工具.exe'
+    - '%ProgramFiles%\微信开发者工具\微信开发者工具.exe'
+    - '%ProgramFiles(x86)%\微信开发者工具\微信开发者工具.exe'
+    - '%LOCALAPPDATA%\Programs\微信开发者工具\微信开发者工具.exe'
+  managedBin: ''
+
+version:
+  fallback: '2.02.2609250'
+  sources:
+    - type: constant
+      value: '2.02.2609250'
+
+allowVersionInput: false
+
+artifacts:
+  system:
+    fileName: 'wechat-devtools-setup.exe'
+    url: 'https://servicewechat.com/wxa-dev-logic/download_redirect?type=win32_x64&from=mpwiki'
+
+install:
+  system:
+    mode: installer
+    executable: installer
+    args: ['/S']
+
+uninstall:
+  displayName: '微信开发者工具'
+
+warnings:
+  - 从官方重定向地址下载最新稳定版，系统级安装需要管理员权限
+
+mirrors:
+  - id: official
+    name: '微信官方'
+    baseUrl: 'https://servicewechat.com'
+    note: '安装包体积较大，使用官方 CDN'
+
+defaultMirror: official

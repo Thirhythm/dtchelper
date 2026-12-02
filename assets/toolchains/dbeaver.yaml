@@ -1,0 +1,58 @@
+schema: 1
+id: dbeaver
+order: 38
+name: DBeaver
+description: 通用数据库客户端，支持 MySQL、PostgreSQL、SQLite 等
+category: database
+homepage: https://dbeaver.io/
+
+detect:
+  executable: dbeaver.exe
+  skipVersion: true
+  knownPaths:
+    - '%ProgramFiles%\DBeaver\dbeaver.exe'
+    - '%LOCALAPPDATA%\Programs\DBeaver\dbeaver.exe'
+    - '%ProgramFiles%\dtcHelper\toolchains\dbeaver\current\dbeaver.exe'
+  managedBin: ''
+
+version:
+  fallback: '26.3.0'
+  list:
+    - type: json
+      urls:
+        - 'https://api.github.com/repos/dbeaver/dbeaver/releases?per_page=100'
+      root: list
+      filters:
+        - path: draft
+          equals: false
+        - path: prerelease
+          equals: false
+        - path: tag_name
+          matches: '^\d+\.\d+\.\d+$'
+      output: tag_name
+  sources:
+    - type: json
+      urls:
+        - 'https://api.github.com/repos/dbeaver/dbeaver/releases/latest'
+      output: tag_name
+
+artifacts:
+  user:
+    fileName: 'dbeaver-ce-{{version}}-windows-x86_64.zip'
+    url: '{{mirror}}/dbeaver/dbeaver/releases/download/{{version}}/{{fileName}}'
+
+install:
+  user:
+    mode: portable
+
+shortcut:
+  name: DBeaver
+  target: dbeaver.exe
+
+mirrors:
+  - id: official
+    name: 'GitHub 官方源'
+    baseUrl: 'https://github.com'
+    note: '暂无稳定国内镜像，网络受限时可能下载缓慢'
+
+defaultMirror: official

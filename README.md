@@ -10,7 +10,7 @@ Windows 桌面端的开发者工具链助手：检测本机环境，安装与升
 - **安装与升级**：支持用户级（免管理员）与系统级（UAC 提权）两种范围，可指定历史版本；同一工具只保留一个版本。
 - **后台任务**：下载（含进度显示与系统代理识别）、解压、执行命令均在任务队列中运行，可实时查看日志，支持取消。
 - **多下载源**：每个工具内置 npmmirror、清华 TUNA、阿里云、goproxy.cn 等镜像，安装时可切换或填写自定义镜像；可为工具写入镜像环境变量（如 `NPM_CONFIG_REGISTRY`）。
-- **YAML 工具配置**：内置 22 个工具链配置，支持在用户目录放置自定义 YAML 覆盖或新增工具，加载时做结构校验。
+- **YAML 工具配置**：内置 46 个工具链配置，支持在用户目录放置自定义 YAML 覆盖或新增工具，加载时做结构校验。
 - **自定义流程**：导入 YAML 流程文件并执行下载、解压、命令、PATH、环境变量等步骤，流程同样做 Schema 校验。
 - **扩展与附加组件**：安装编辑器时可一并安装语言扩展（如 VS Code 中文语言包并静默设置 `locale`），安装 Godot 时可附带导出模板。
 - **卸载**：仅对「本应用安装过」的工具提供卸载入口，按安装方式清理目录、PATH、环境变量或注册表卸载项。
@@ -20,9 +20,14 @@ Windows 桌面端的开发者工具链助手：检测本机环境，安装与升
 
 | 类别 | 工具 |
 | --- | --- |
-| 开发环境 | Node.js、Flutter、Godot、Dev-C++ |
-| 语言 SDK | Python、JDK、Go、Rust、Ruby、MinGW-w64、PHP、.NET SDK、Dart |
-| 编辑器 | Visual Studio Code、Sublime Text、IntelliJ IDEA、PyCharm、Zed、Neovim、Eclipse、TRAE CN |
+| 语言运行时 | Node.js、Deno、Bun、Kotlin、Python、JDK、Go、Rust、Ruby、MinGW-w64、PHP、.NET SDK、Dart |
+| 构建工具 | CMake、Ninja、Gradle、Apache Maven |
+| 开发框架 | Flutter、Electron、React Native、Tauri、Spring Boot CLI |
+| 数据库与中间件 | MariaDB、PostgreSQL、Redis、DBeaver |
+| 游戏引擎 | Godot、Unity Hub、Cocos Creator |
+| 移动与小程序 | 微信开发者工具、HBuilderX |
+| 编辑器与 IDE | Visual Studio Code、Sublime Text、IntelliJ IDEA、PyCharm、Zed、Neovim、Eclipse、TRAE CN、Dev-C++、Visual Studio 2026、Visual Studio 2022 |
+| 效率工具 | Git、7-Zip、PowerShell 7、Terraform |
 
 安装方式按工具配置为以下三类：
 
@@ -127,7 +132,7 @@ id: node
 order: 10
 name: Node.js
 description: JavaScript 运行时，附带 npm 包管理器
-category: runtime   # runtime / buildTool / framework / gameEngine / editor / utility
+category: runtime   # runtime / buildTool / framework / database / gameEngine / mobile / editor / utility
 icon: https://svgl.app/library/nodejs.svg
 homepage: https://nodejs.org/
 

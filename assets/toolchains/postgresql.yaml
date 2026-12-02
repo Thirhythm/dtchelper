@@ -1,0 +1,55 @@
+schema: 1
+id: postgresql
+order: 36
+name: PostgreSQL
+description: 功能完善的开源关系型数据库，便携解压安装
+category: database
+icon: https://svgl.app/library/postgresql.svg
+homepage: https://www.postgresql.org/
+
+detect:
+  executable: psql.exe
+  versionArgs: ["--version"]
+  versionRegex: 'PostgreSQL\) ([\d.]+)'
+  knownPaths:
+    - '%ProgramFiles%\PostgreSQL\*\bin\psql.exe'
+    - 'C:\pgsql\bin\psql.exe'
+    - '%ProgramFiles%\dtcHelper\toolchains\postgresql\current\bin\psql.exe'
+  managedBin: bin
+
+version:
+  fallback: '19.0'
+  list:
+    - type: listing
+      urls:
+        - 'https://www.postgresql.org/docs/release/'
+      pattern: 'release/((?:1[5-9]|[2-9]\d)\.\d+)/'
+      downloadUrl: '{{mirror}}/postgresql/postgresql-{{version}}-1-windows-x64-binaries.zip'
+  sources:
+    - type: listing
+      urls:
+        - 'https://www.postgresql.org/docs/release/'
+      pattern: 'release/((?:1[5-9]|[2-9]\d)\.\d+)/'
+      order: max
+      downloadUrl: '{{mirror}}/postgresql/postgresql-{{version}}-1-windows-x64-binaries.zip'
+
+artifacts:
+  user:
+    fileName: 'postgresql-{{version}}-1-windows-x64-binaries.zip'
+    url: '{{mirror}}/postgresql/{{fileName}}'
+
+install:
+  user:
+    mode: portable
+
+warnings:
+  - 安装包约 300 MB，仅解压数据库程序，不注册 Windows 服务
+  - 首次使用请执行 initdb 初始化数据目录
+
+mirrors:
+  - id: official
+    name: 'EnterpriseDB 官方'
+    baseUrl: 'https://get.enterprisedb.com'
+    note: '暂无稳定国内镜像，网络受限时可能下载缓慢'
+
+defaultMirror: official

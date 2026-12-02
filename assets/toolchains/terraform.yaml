@@ -1,0 +1,57 @@
+schema: 1
+id: terraform
+order: 73
+name: Terraform
+description: 基础设施即代码工具，管理云资源与本地环境
+category: utility
+icon: https://svgl.app/library/terraform.svg
+homepage: https://developer.hashicorp.com/terraform
+
+detect:
+  executable: terraform.exe
+  versionArgs: ["version"]
+  versionRegex: 'Terraform v(\d+\.\d+\.\d+)'
+  knownPaths:
+    - '%ProgramFiles%\Terraform\terraform.exe'
+    - '%LOCALAPPDATA%\Programs\Terraform\terraform.exe'
+    - '%ProgramFiles%\dtcHelper\toolchains\terraform\current\terraform.exe'
+  managedBin: ''
+
+version:
+  fallback: '1.17.2'
+  list:
+    - type: json
+      urls:
+        - 'https://releases.hashicorp.com/terraform/index.json'
+      root: versions
+      filters:
+        - path: version
+          matches: '^\d+\.\d+\.\d+$'
+      output: version
+  sources:
+    - type: json
+      urls:
+        - 'https://releases.hashicorp.com/terraform/index.json'
+      root: versions
+      filters:
+        - path: version
+          matches: '^\d+\.\d+\.\d+$'
+      output: version
+      order: max
+
+artifacts:
+  user:
+    fileName: 'terraform_{{version}}_windows_amd64.zip'
+    url: '{{mirror}}/terraform/{{version}}/{{fileName}}'
+
+install:
+  user:
+    mode: portable
+
+mirrors:
+  - id: official
+    name: 'HashiCorp 官方'
+    baseUrl: 'https://releases.hashicorp.com'
+    note: '暂无稳定国内镜像，网络受限时可能下载缓慢'
+
+defaultMirror: official

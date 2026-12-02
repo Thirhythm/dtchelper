@@ -1,0 +1,61 @@
+schema: 1
+id: deno
+order: 24
+name: Deno
+description: 安全的 TypeScript / JavaScript 运行时，内置格式化、测试与包管理
+category: runtime
+icon: https://svgl.app/library/deno.svg
+homepage: https://deno.com/
+
+detect:
+  executable: deno.exe
+  versionArgs: ["--version"]
+  versionRegex: 'deno\s+(\d+\.\d+\.\d+)'
+  knownPaths:
+    - '%USERPROFILE%\.deno\bin\deno.exe'
+    - '%LOCALAPPDATA%\Programs\deno\deno.exe'
+    - '%ProgramFiles%\dtcHelper\toolchains\deno\current\deno.exe'
+  managedBin: ''
+
+version:
+  fallback: '2.9.8'
+  list:
+    - type: json
+      urls:
+        - 'https://api.github.com/repos/denoland/deno/releases?per_page=100'
+      root: list
+      filters:
+        - path: draft
+          equals: false
+        - path: prerelease
+          equals: false
+        - path: tag_name
+          matches: '^v\d+\.\d+\.\d+$'
+      output: tag_name
+      stripPrefix: v
+  sources:
+    - type: json
+      urls:
+        - 'https://api.github.com/repos/denoland/deno/releases/latest'
+      output: tag_name
+      stripPrefix: v
+
+artifacts:
+  user:
+    fileName: 'deno-x86_64-pc-windows-msvc.zip'
+    url: '{{mirror}}/v{{version}}/{{fileName}}'
+
+install:
+  user:
+    mode: portable
+
+mirrors:
+  - id: npmmirror
+    name: 'npmmirror 镜像'
+    baseUrl: 'https://registry.npmmirror.com/-/binary/deno'
+  - id: official
+    name: 'GitHub 官方源'
+    baseUrl: 'https://github.com/denoland/deno/releases/download'
+    note: '国内网络可能较慢'
+
+defaultMirror: npmmirror

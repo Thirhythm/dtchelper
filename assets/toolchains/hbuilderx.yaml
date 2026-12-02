@@ -1,0 +1,56 @@
+schema: 1
+id: hbuilderx
+order: 46
+name: HBuilderX
+description: DCloud 推出的 uni-app / 小程序开发 IDE
+category: mobile
+homepage: https://www.dcloud.io/hbuilderx.html
+
+detect:
+  executable: HBuilderX.exe
+  skipVersion: true
+  knownPaths:
+    - '%ProgramFiles%\HBuilderX\HBuilderX.exe'
+    - '%LOCALAPPDATA%\Programs\HBuilderX\HBuilderX.exe'
+    - '%ProgramFiles%\dtcHelper\toolchains\hbuilderx\current\HBuilderX.exe'
+  managedBin: ''
+
+version:
+  fallback: '5.34.2026102909'
+  list:
+    - type: json
+      urls:
+        - 'https://download1.dcloud.net.cn/hbuilderx/release.json'
+      output: version
+  sources:
+    - type: json
+      urls:
+        - 'https://download1.dcloud.net.cn/hbuilderx/release.json'
+      output: version
+      order: max
+
+allowVersionInput: false
+
+artifacts:
+  user:
+    fileName: 'HBuilderX.{{version}}.zip'
+    url: '{{mirror}}/download/{{fileName}}'
+
+install:
+  user:
+    mode: portable
+
+shortcut:
+  name: HBuilderX
+  target: HBuilderX.exe
+
+mirrors:
+  - id: official
+    name: 'DCloud 官方'
+    baseUrl: 'https://download1.dcloud.net.cn'
+  - id: official-en
+    name: 'DCloud 官方（国际）'
+    baseUrl: 'https://download.dcloud.io'
+    note: '国内网络优先使用主官方源'
+
+defaultMirror: official

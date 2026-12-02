@@ -1,0 +1,62 @@
+schema: 1
+id: mariadb
+order: 35
+name: MariaDB
+description: MySQL 兼容的开源数据库服务端
+category: database
+icon: https://svgl.app/library/mariadb.svg
+homepage: https://mariadb.org/
+
+detect:
+  executable: mysql.exe
+  versionArgs: ["--version"]
+  versionRegex: 'Distrib ([\d.]+)-MariaDB'
+  knownPaths:
+    - '%ProgramFiles%\MariaDB*\bin\mysql.exe'
+    - '%ProgramFiles(x86)%\MariaDB*\bin\mysql.exe'
+  managedBin: ''
+
+version:
+  fallback: '11.4.14'
+  list:
+    - type: listing
+      urls:
+        - '{{mirror}}/'
+      pattern: 'mariadb-(\d+\.\d+\.\d+)/'
+      downloadUrl: '{{mirror}}/mariadb-{{version}}/winx64-packages/mariadb-{{version}}-winx64.msi'
+  sources:
+    - type: listing
+      urls:
+        - '{{mirror}}/'
+      pattern: 'mariadb-(\d+\.\d+\.\d+)/'
+      order: max
+      downloadUrl: '{{mirror}}/mariadb-{{version}}/winx64-packages/mariadb-{{version}}-winx64.msi'
+
+artifacts:
+  system:
+    fileName: 'mariadb-{{version}}-winx64.msi'
+    url: '{{mirror}}/mariadb-{{version}}/winx64-packages/{{fileName}}'
+
+install:
+  system:
+    mode: installer
+    executable: msiexec
+    args: ['/i', '{{installer}}', '/qn', '/norestart', 'SERVICENAME=MariaDB']
+
+uninstall:
+  displayName: 'MariaDB'
+
+warnings:
+  - 安装为 Windows 服务，需要管理员权限
+  - 默认未设置 root 密码，安装后请立即使用 mysql_secure_installation 加固
+
+mirrors:
+  - id: tuna
+    name: '清华 TUNA'
+    baseUrl: 'https://mirrors.tuna.tsinghua.edu.cn/mariadb'
+  - id: official
+    name: 'MariaDB 官方归档'
+    baseUrl: 'https://archive.mariadb.org'
+    note: '国内访问可能较慢'
+
+defaultMirror: tuna

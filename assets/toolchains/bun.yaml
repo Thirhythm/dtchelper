@@ -1,0 +1,61 @@
+schema: 1
+id: bun
+order: 25
+name: Bun
+description: 集运行时、打包器与测试工具于一体的 JavaScript 工具链
+category: runtime
+icon: https://svgl.app/library/bun.svg
+homepage: https://bun.sh/
+
+detect:
+  executable: bun.exe
+  versionArgs: ["--version"]
+  versionRegex: '(\d+\.\d+\.\d+)'
+  knownPaths:
+    - '%USERPROFILE%\.bun\bin\bun.exe'
+    - '%LOCALAPPDATA%\Programs\bun\bun.exe'
+    - '%ProgramFiles%\dtcHelper\toolchains\bun\current\bun.exe'
+  managedBin: ''
+
+version:
+  fallback: '1.4.5'
+  list:
+    - type: json
+      urls:
+        - 'https://api.github.com/repos/oven-sh/bun/releases?per_page=100'
+      root: list
+      filters:
+        - path: draft
+          equals: false
+        - path: prerelease
+          equals: false
+        - path: tag_name
+          matches: '^bun-v\d+\.\d+\.\d+$'
+      output: tag_name
+      stripPrefix: bun-v
+  sources:
+    - type: json
+      urls:
+        - 'https://api.github.com/repos/oven-sh/bun/releases/latest'
+      output: tag_name
+      stripPrefix: bun-v
+
+artifacts:
+  user:
+    fileName: 'bun-windows-x64.zip'
+    url: '{{mirror}}/bun-v{{version}}/{{fileName}}'
+
+install:
+  user:
+    mode: portable
+
+mirrors:
+  - id: npmmirror
+    name: 'npmmirror 镜像'
+    baseUrl: 'https://registry.npmmirror.com/-/binary/bun'
+  - id: official
+    name: 'GitHub 官方源'
+    baseUrl: 'https://github.com/oven-sh/bun/releases/download'
+    note: '国内网络可能较慢'
+
+defaultMirror: npmmirror

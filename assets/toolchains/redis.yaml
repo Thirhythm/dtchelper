@@ -1,0 +1,59 @@
+schema: 1
+id: redis
+order: 37
+name: Redis
+description: 高性能内存键值数据库，Windows 社区构建版
+category: database
+icon: https://svgl.app/library/redis.svg
+homepage: https://redis.io/
+
+detect:
+  executable: redis-server.exe
+  versionArgs: ["--version"]
+  versionRegex: 'v=(\d+\.\d+\.\d+)'
+  knownPaths:
+    - '%ProgramFiles%\Redis\redis-server.exe'
+    - 'C:\Redis\redis-server.exe'
+    - '%ProgramFiles%\dtcHelper\toolchains\redis\current\redis-server.exe'
+  managedBin: ''
+
+version:
+  fallback: '8.12.0'
+  list:
+    - type: json
+      urls:
+        - 'https://api.github.com/repos/redis-windows/redis-windows/releases?per_page=100'
+      root: list
+      filters:
+        - path: draft
+          equals: false
+        - path: prerelease
+          equals: false
+        - path: tag_name
+          matches: '^\d+\.\d+\.\d+$'
+      output: tag_name
+  sources:
+    - type: json
+      urls:
+        - 'https://api.github.com/repos/redis-windows/redis-windows/releases/latest'
+      output: tag_name
+
+artifacts:
+  user:
+    fileName: 'Redis-{{version}}-Windows-x64-msys2.zip'
+    url: '{{mirror}}/redis-windows/redis-windows/releases/download/{{version}}/{{fileName}}'
+
+install:
+  user:
+    mode: portable
+
+warnings:
+  - 社区构建版，不注册 Windows 服务，需手动启动 redis-server.exe
+
+mirrors:
+  - id: official
+    name: 'GitHub 官方源'
+    baseUrl: 'https://github.com'
+    note: '暂无稳定国内镜像，网络受限时可能下载缓慢'
+
+defaultMirror: official

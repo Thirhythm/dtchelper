@@ -10,6 +10,10 @@ detect:
   executable: ninja.exe
   versionArgs: ["--version"]
   versionRegex: '^(\d+\.\d+\.\d+)'
+  knownPaths:
+    - '%ProgramFiles%\Ninja\ninja.exe'
+    - '%LOCALAPPDATA%\Programs\Ninja\ninja.exe'
+    - '%ProgramFiles%\dtcHelper\toolchains\ninja\current\ninja.exe'
   managedBin: ''
 
 version:

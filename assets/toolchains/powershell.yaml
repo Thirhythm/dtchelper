@@ -1,0 +1,58 @@
+schema: 1
+id: powershell
+order: 72
+name: PowerShell 7
+description: 跨平台 PowerShell 新版，便携解压安装
+category: utility
+icon: https://svgl.app/library/powershell.svg
+homepage: https://github.com/PowerShell/PowerShell
+
+detect:
+  executable: pwsh.exe
+  versionArgs: ["-NoLogo", "-NoProfile", "-Command", "$PSVersionTable.PSVersion.ToString()"]
+  versionRegex: '(\d+\.\d+\.\d+)'
+  knownPaths:
+    - '%ProgramFiles%\PowerShell\7\pwsh.exe'
+    - '%ProgramFiles%\PowerShell\7-preview\pwsh.exe'
+    - '%ProgramFiles%\dtcHelper\toolchains\powershell\current\pwsh.exe'
+  managedBin: ''
+
+version:
+  fallback: '7.7.0'
+  list:
+    - type: json
+      urls:
+        - 'https://api.github.com/repos/PowerShell/PowerShell/releases?per_page=100'
+      root: list
+      filters:
+        - path: draft
+          equals: false
+        - path: prerelease
+          equals: false
+        - path: tag_name
+          matches: '^v\d+\.\d+\.\d+$'
+      output: tag_name
+      stripPrefix: v
+  sources:
+    - type: json
+      urls:
+        - 'https://api.github.com/repos/PowerShell/PowerShell/releases/latest'
+      output: tag_name
+      stripPrefix: v
+
+artifacts:
+  user:
+    fileName: 'PowerShell-{{version}}-win-x64.zip'
+    url: '{{mirror}}/PowerShell/PowerShell/releases/download/v{{version}}/{{fileName}}'
+
+install:
+  user:
+    mode: portable
+
+mirrors:
+  - id: official
+    name: 'GitHub 官方源'
+    baseUrl: 'https://github.com'
+    note: '暂无稳定国内镜像，网络受限时可能下载缓慢'
+
+defaultMirror: official

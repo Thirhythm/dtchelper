@@ -1,0 +1,63 @@
+schema: 1
+id: kotlin
+order: 26
+name: Kotlin
+description: Kotlin 编译器与命令行工具，构建 Android / JVM 项目
+category: runtime
+icon: https://svgl.app/library/kotlin.svg
+homepage: https://kotlinlang.org/
+
+detect:
+  executable: kotlinc.bat
+  versionArgs: ["-version"]
+  versionRegex: '(\d+\.\d+\.\d+)'
+  knownPaths:
+    - '%ProgramFiles%\Kotlin\bin\kotlinc.bat'
+    - '%LOCALAPPDATA%\Programs\Kotlin\bin\kotlinc.bat'
+    - '%ProgramFiles%\dtcHelper\toolchains\kotlin\current\bin\kotlinc.bat'
+  managedBin: bin
+
+version:
+  fallback: '2.4.21'
+  list:
+    - type: json
+      urls:
+        - 'https://api.github.com/repos/JetBrains/kotlin/releases?per_page=100'
+      root: list
+      filters:
+        - path: draft
+          equals: false
+        - path: prerelease
+          equals: false
+        - path: tag_name
+          matches: '^v\d+\.\d+\.\d+$'
+      output: tag_name
+      stripPrefix: v
+  sources:
+    - type: json
+      urls:
+        - 'https://api.github.com/repos/JetBrains/kotlin/releases/latest'
+      output: tag_name
+      stripPrefix: v
+
+artifacts:
+  user:
+    fileName: 'kotlin-compiler-{{version}}.zip'
+    url: '{{mirror}}/v{{version}}/{{fileName}}'
+
+install:
+  user:
+    mode: portable
+
+requires: [jdk]
+
+warnings:
+  - Kotlin 编译需要 JDK，可在本页一并安装 JDK 21
+
+mirrors:
+  - id: official
+    name: 'GitHub 官方源'
+    baseUrl: 'https://github.com/JetBrains/kotlin/releases/download'
+    note: '暂无稳定国内镜像，网络受限时可能下载缓慢'
+
+defaultMirror: official

@@ -121,7 +121,7 @@ steps:
       isEmpty,
       reason: ToolRegistry.issues.map((issue) => issue.toString()).join('\n'),
     );
-    expect(ToolRegistry.tools.length, 35);
+    expect(ToolRegistry.tools.length, 46);
     expect(ToolRegistry.byId('ruby'), isNotNull);
     expect(ToolRegistry.byId('godot'), isNotNull);
     expect(ToolRegistry.byId('visualstudio'), isNotNull);

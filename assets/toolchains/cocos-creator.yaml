@@ -34,6 +34,10 @@ install:
   user:
     mode: portable
 
+shortcut:
+  name: Cocos Creator
+  target: CocosCreator.exe
+
 warnings:
   - 安装包约 1 GB，下载耗时较长
   - 首次使用需要在编辑器中登录 Cocos 账号
